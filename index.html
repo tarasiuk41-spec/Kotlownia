@@ -1030,8 +1030,8 @@
       <div class="card">
         <div class="kpi-title"><span>Spalanie z podajnika dzisiaj</span> <span>🔥</span></div>
         <div class="kpi-value highlight-green" id="kpiFeederBurn">—</div>
-        <div class="kpi-sub" id="kpiFeederDetails" role="status">Skopiuj odczyt w Moje gniazdko → Podajnik.</div>
-        <button id="pasteFeederReading" type="button">Wklej odczyt</button><form id="feederImport" hidden><label>Skopiowany odczyt <input id="feederImportValue" required autocomplete="off"></label><button>Zapisz</button></form>
+        <div class="kpi-sub" id="kpiFeederDetails" role="status">Pobierz dzisiejszy odczyt z karty Podajnik.</div>
+        <button id="pasteFeederReading" type="button">Odśwież</button>
       </div>
 
       <div class="card">
@@ -3082,8 +3082,6 @@
   const date = new Intl.DateTimeFormat('sv-SE', {timeZone:'Europe/Warsaw'});
   const value = document.getElementById('kpiFeederBurn');
   const status = document.getElementById('kpiFeederDetails');
-  const form = document.getElementById('feederImport');
-  const input = document.getElementById('feederImportValue');
 
   function accept(text, save) {
     let data;
@@ -3098,20 +3096,19 @@
       try { localStorage.setItem(key,JSON.stringify(data)); }
       catch { status.textContent += '. Odczyt nie został zapisany w przeglądarce.'; }
     }
-    form.hidden = true;
-    input.value = '';
     return true;
   }
   try { accept(localStorage.getItem(key),false); } catch {}
-  document.getElementById('pasteFeederReading').onclick = async () => {
-    try { if (accept(await navigator.clipboard.readText(),true)) return; } catch {}
-    form.hidden = false;
-    input.focus();
-    status.textContent = 'Wklej dzisiejszy odczyt skopiowany z karty Podajnik.';
-  };
-  form.onsubmit = event => {
-    event.preventDefault();
-    if (!accept(input.value,true)) status.textContent = 'Wklej poprawny odczyt z dzisiejszą datą.';
+  const fragment = location.hash;
+  if (fragment.startsWith('#feeder=')) {
+    try {
+      if (!accept(decodeURIComponent(fragment.slice(8)),true)) status.textContent = 'Brak poprawnego odczytu z dzisiaj.';
+    } catch { status.textContent = 'Nie udało się odczytać wyniku.'; }
+    history.replaceState(null,'',location.pathname+location.search);
+  }
+  document.getElementById('pasteFeederReading').onclick = () => {
+    const target = location.hostname === 'tarasiuk41-spec.github.io' ? 'github' : 'sites';
+    location.assign('https://moje-gniazdko-panel.kosa0404.chatgpt.site/?feederReturn='+target);
   };
 })();
 </script>
