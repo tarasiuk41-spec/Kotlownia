@@ -1035,6 +1035,12 @@
       </div>
 
       <div class="card">
+        <div class="kpi-title"><span>Średnie spalanie podajnika • 7 dni</span> <span>🔥</span></div>
+        <div class="kpi-value highlight-green" id="kpiFeederWeekly">—</div>
+        <div class="kpi-sub" id="kpiFeederWeeklyDetails">Brak zapisanych odczytów z poprzednich dni.</div>
+      </div>
+
+      <div class="card">
         <div class="kpi-title"><span>Bieżący zasyp (trwający cykl)</span> <span>⏳</span></div>
         <div class="kpi-value highlight-blue" id="kpiCurrentCycle">—</div>
         <div class="kpi-sub" id="kpiCurrentCycleSub">Brak aktywnego zasypu</div>
@@ -2771,22 +2777,55 @@
   const value = document.getElementById('kpiFeederBurn');
   const status = document.getElementById('kpiFeederDetails');
 
+  const daysKey = key + '.days';
+  function valid(data) {
+    return typeof data?.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(data.date) &&
+      Number.isFinite(data.kg) && data.kg >= 0 && Number.isFinite(data.time) &&
+      data.time > 0 && data.time <= Date.now()+60000 && data.date === date.format(data.time);
+  }
+  function readDays() {
+    try {
+      const rows = JSON.parse(localStorage.getItem(daysKey));
+      return Array.isArray(rows) ? rows.filter(valid) : [];
+    } catch { return []; }
+  }
+  function renderWeek() {
+    const today = date.format(Date.now());
+    const from = new Date(Date.parse(today+'T00:00:00Z') - 7*86400000).toISOString().slice(0,10);
+    const rows = readDays().filter(row=>row.date>=from && row.date<today);
+    const weekly = document.getElementById('kpiFeederWeekly');
+    const details = document.getElementById('kpiFeederWeeklyDetails');
+    if (!rows.length) return;
+    const kg = rows.reduce((sum,row)=>sum+row.kg,0)/rows.length;
+    weekly.textContent = kg.toLocaleString('pl-PL',{maximumFractionDigits:2})+' kg/dobę';
+    details.textContent = 'Poprzednie dni: '+rows.length+' z 7. Na podstawie ostatniego zapisanego odczytu każdego dnia.';
+  }
+  function record(data) {
+    const rows = new Map(readDays().map(row=>[row.date,row]));
+    if ((rows.get(data.date)?.time ?? 0) <= data.time) rows.set(data.date,data);
+    localStorage.setItem(daysKey,JSON.stringify([...rows.values()].sort((a,b)=>a.date.localeCompare(b.date)).slice(-8)));
+  }
+
   function accept(text, save) {
     let data;
     try { data = JSON.parse(text); } catch { return false; }
-    if (data?.date !== date.format(new Date()) || !Number.isFinite(data.kg) || data.kg < 0 ||
-        !Number.isFinite(data.time) || data.time <= 0 || data.time > Date.now()+60000) return false;
+    if (!valid(data) || data.date !== date.format(Date.now())) return false;
     value.textContent = data.kg.toLocaleString('pl-PL',{maximumFractionDigits:2})+' kg';
     status.textContent = 'Odczyt z Mojego gniazdka o '+new Date(data.time).toLocaleTimeString('pl-PL',{
       timeZone:'Europe/Warsaw',hour:'2-digit',minute:'2-digit'
     });
     if (save) {
-      try { localStorage.setItem(key,JSON.stringify(data)); }
+      try { record(data); localStorage.setItem(key,JSON.stringify(data)); }
       catch { status.textContent += '. Odczyt nie został zapisany w przeglądarce.'; }
     }
     return true;
   }
-  try { accept(localStorage.getItem(key),false); } catch {}
+  try {
+    const cached = localStorage.getItem(key);
+    const previous = JSON.parse(cached);
+    if (valid(previous)) record(previous);
+    accept(cached,false);
+  } catch {}
   const fragment = location.hash;
   if (fragment.startsWith('#feeder=')) {
     try {
@@ -2794,6 +2833,7 @@
     } catch { status.textContent = 'Nie udało się odczytać wyniku.'; }
     history.replaceState(null,'',location.pathname+location.search);
   }
+  renderWeek();
   document.getElementById('pasteFeederReading').onclick = () => {
     const target = location.hostname === 'tarasiuk41-spec.github.io' ? 'github' : 'sites';
     location.assign('https://moje-gniazdko-panel.kosa0404.chatgpt.site/?feederReturn='+target);
@@ -2802,4 +2842,5 @@
 </script>
 </body>
 </html>
+
 
