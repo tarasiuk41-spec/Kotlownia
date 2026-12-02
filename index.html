@@ -2800,9 +2800,11 @@
     weekly.textContent = kg.toLocaleString('pl-PL',{maximumFractionDigits:2})+' kg/dobę';
     details.textContent = 'Poprzednie dni: '+rows.length+' z 7. Na podstawie ostatniego zapisanego odczytu każdego dnia.';
   }
-  function record(data) {
+  function record(...incoming) {
     const rows = new Map(readDays().map(row=>[row.date,row]));
-    if ((rows.get(data.date)?.time ?? 0) <= data.time) rows.set(data.date,data);
+    for (const data of incoming.filter(valid)) {
+      if ((rows.get(data.date)?.time ?? 0) <= data.time) rows.set(data.date,data);
+    }
     localStorage.setItem(daysKey,JSON.stringify([...rows.values()].sort((a,b)=>a.date.localeCompare(b.date)).slice(-8)));
   }
 
@@ -2829,7 +2831,14 @@
   const fragment = location.hash;
   if (fragment.startsWith('#feeder=')) {
     try {
-      if (!accept(decodeURIComponent(fragment.slice(8)),true)) status.textContent = 'Brak poprawnego odczytu z dzisiaj.';
+      const payload = JSON.parse(decodeURIComponent(fragment.slice(8)));
+      if (Array.isArray(payload?.days)) {
+        const today = date.format(Date.now());
+        const from = new Date(Date.parse(today+'T00:00:00Z') - 7*86400000).toISOString().slice(0,10);
+        record(...payload.days.filter(row=>valid(row)&&row.date>=from&&row.date<today));
+      }
+      const reading = Array.isArray(payload?.days) ? payload.reading : payload;
+      if (!accept(JSON.stringify(reading),true) && !value.textContent.includes(' kg')) status.textContent = 'Brak odczytu podajnika z dzisiaj.';
     } catch { status.textContent = 'Nie udało się odczytać wyniku.'; }
     history.replaceState(null,'',location.pathname+location.search);
   }
