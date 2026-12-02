@@ -1029,8 +1029,9 @@
 
       <div class="card">
         <div class="kpi-title"><span>Spalanie z podajnika dzisiaj</span> <span>🔥</span></div>
-        <div class="kpi-sub">Dzisiejszy odczyt z licznika podajnika jest dostępny w prywatnym panelu Kotłowni.</div>
-        <a href="https://kotlownia.kosa0404.chatgpt.site/" target="_blank" rel="noopener">Otwórz odczyt w Sites</a>
+        <div class="kpi-value highlight-green" id="kpiFeederBurn">—</div>
+        <div class="kpi-sub" id="kpiFeederDetails" role="status">Skopiuj odczyt w Moje gniazdko → Podajnik.</div>
+        <button id="pasteFeederReading" type="button">Wklej odczyt</button><form id="feederImport" hidden><label>Skopiowany odczyt <input id="feederImportValue" required autocomplete="off"></label><button>Zapisz</button></form>
       </div>
 
       <div class="card">
@@ -3075,6 +3076,44 @@
   fetchLiveWeather();
   renderAll();
   syncHistoricalWeatherForCycles(false);
+</script>
+<script>(() => {
+  const key = 'kotlownia.feederReading';
+  const date = new Intl.DateTimeFormat('sv-SE', {timeZone:'Europe/Warsaw'});
+  const value = document.getElementById('kpiFeederBurn');
+  const status = document.getElementById('kpiFeederDetails');
+  const form = document.getElementById('feederImport');
+  const input = document.getElementById('feederImportValue');
+
+  function accept(text, save) {
+    let data;
+    try { data = JSON.parse(text); } catch { return false; }
+    if (data?.date !== date.format(new Date()) || !Number.isFinite(data.kg) || data.kg < 0 ||
+        !Number.isFinite(data.time) || data.time <= 0 || data.time > Date.now()+60000) return false;
+    value.textContent = data.kg.toLocaleString('pl-PL',{maximumFractionDigits:2})+' kg';
+    status.textContent = 'Odczyt z Mojego gniazdka o '+new Date(data.time).toLocaleTimeString('pl-PL',{
+      timeZone:'Europe/Warsaw',hour:'2-digit',minute:'2-digit'
+    });
+    if (save) {
+      try { localStorage.setItem(key,JSON.stringify(data)); }
+      catch { status.textContent += '. Odczyt nie został zapisany w przeglądarce.'; }
+    }
+    form.hidden = true;
+    input.value = '';
+    return true;
+  }
+  try { accept(localStorage.getItem(key),false); } catch {}
+  document.getElementById('pasteFeederReading').onclick = async () => {
+    try { if (accept(await navigator.clipboard.readText(),true)) return; } catch {}
+    form.hidden = false;
+    input.focus();
+    status.textContent = 'Wklej dzisiejszy odczyt skopiowany z karty Podajnik.';
+  };
+  form.onsubmit = event => {
+    event.preventDefault();
+    if (!accept(input.value,true)) status.textContent = 'Wklej poprawny odczyt z dzisiejszą datą.';
+  };
+})();
 </script>
 </body>
 </html>
