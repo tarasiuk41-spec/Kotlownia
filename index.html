@@ -1041,14 +1041,6 @@
         <div class="kpi-sub" id="kpiCurrentWeatherSub" style="color:var(--blue); font-weight:600; font-size:0.8rem; margin-top:4px;">🌦️ Śr. temp. od zasypu: pobieranie...</div>
       </div>
 
-      <!-- Kafelek 5: Licznik czyszczenia kotła i popielnika -->
-      <div class="card" id="cleaningKpiCard">
-        <div class="kpi-title"><span>Czyszczenie kotła i popiołu</span> <span>🧹</span></div>
-        <div class="kpi-value" id="kpiCleanKg">0 / 300 kg</div>
-        <div class="progress-track"><div class="progress-fill" id="cleanProgressFill"></div></div>
-        <div class="kpi-sub" id="kpiCleanSub">Ostatnie czyszczenie: brak wpisu</div>
-        <button type="button" class="btn btn-outline btn-sm" style="margin-top:8px; width:100%;" onclick="logBoilerCleaning()">✅ Wyczyściłem kocioł / popielnik</button>
-      </div>
     </div>
 
     <div class="two-col">
@@ -1058,16 +1050,6 @@
         <p id="fullStockPriceInfo" style="font-size:0.86rem; color:var(--green); font-weight:600; margin-bottom:10px;">
           Pełny magazyn (cena wyjściowa): 0,00 zł (0 worków / 0 kg)
         </p>
-        <p style="font-size:0.84rem; color:var(--text-muted); margin-bottom:10px;">
-          Szybki wybór liczby worków (1 worek = <strong id="lblBagWeight">25</strong> kg):
-        </p>
-        <div class="quick-bags">
-          <button type="button" class="bag-btn" onclick="quickFillBags(1)">+1 worek<small id="qb1">25 kg</small></button>
-          <button type="button" class="bag-btn" onclick="quickFillBags(2)">+2 worki<small id="qb2">50 kg</small></button>
-          <button type="button" class="bag-btn" onclick="quickFillBags(3)">+3 worki<small id="qb3">75 kg</small></button>
-          <button type="button" class="bag-btn" onclick="quickFillBags(4)">+4 worki<small id="qb4">100 kg</small></button>
-          <button type="button" class="bag-btn bag-btn-full" onclick="quickFillBags(8)">Cały zasobnik (8 w.)<small id="qb8">200 kg</small></button>
-        </div>
 
         <form id="feedForm">
           <div class="form-grid">
@@ -1086,35 +1068,6 @@
             <div class="form-group">
               <label for="feedNote">Notatka (opcjonalnie)</label>
               <input type="text" id="feedNote" placeholder="np. czyszczenie palnika" />
-            </div>
-          </div>
-
-          <!-- Ocena jakości spalania i popiołu + Analiza AI ze zdjęcia -->
-          <div style="margin-top:12px;">
-            <label>Ocena popiołu i spalania (opcjonalnie):</label>
-            <input type="hidden" id="feedAshQuality" value="" />
-            <div class="ash-grid">
-              <button type="button" class="ash-btn" data-ash="good" onclick="selectAshQuality('good')">🟢 Sypki popiół<br><small style="font-weight:400;">Idealne spalanie</small></button>
-              <button type="button" class="ash-btn" data-ash="medium" onclick="selectAshQuality('medium')">🟡 Lekkie spieki<br><small style="font-weight:400;">Lekka korekta</small></button>
-              <button type="button" class="ash-btn" data-ash="bad" onclick="selectAshQuality('bad')">🔴 Koks / Sadza<br><small style="font-weight:400;">Złe spalanie</small></button>
-            </div>
-
-            <!-- Moduł zdjęcia popiołu do oceny przez AI -->
-            <div class="ash-camera-box">
-              <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
-                <span style="font-size:0.84rem; font-weight:700; color:#e9d5ff;">📸 Zrób zdjęcie popielnika – ocena popiołu przez AI</span>
-                <label for="ashCameraInput" class="btn btn-purple" style="margin:0; cursor:pointer;">
-                  📷 Zrób zdjęcie / Wybierz z galerii
-                </label>
-                <input type="file" id="ashCameraInput" accept="image/*" capture="environment" style="display:none;" onchange="handleAshPhotoUpload(event)" />
-              </div>
-              <div class="ash-preview-wrap" id="ashAiResultWrap" style="display:none;">
-                <img id="ashPhotoPreview" alt="Zdjęcie popiołu" />
-                <div style="flex:1; min-width:200px;">
-                  <div id="ashAiVerdictTitle" style="font-weight:700; font-size:0.9rem; color:#fff;">Analizowanie zdjęcia...</div>
-                  <p id="ashAiVerdictDesc" style="font-size:0.82rem; color:#cbd5e1; margin-top:4px;"></p>
-                </div>
-              </div>
             </div>
           </div>
 
@@ -1184,7 +1137,7 @@
               <th>Czas trwania</th>
               <th>Spalanie dobowe</th>
               <th>Temp.</th>
-              <th>Popiół / Uwagi</th>
+              <th>Uwagi</th>
             </tr>
           </thead>
           <tbody id="recentFeedsBody"></tbody>
@@ -1209,7 +1162,7 @@
       <!-- Analiza AI pod wykresem 1 -->
       <div class="ai-box">
         <div class="ai-header">
-          <div class="ai-title">✨ Analiza AI – Korelacja spalania, ocena popiołu i charakterystyka budynku</div>
+          <div class="ai-title">✨ Analiza AI – Korelacja spalania i charakterystyka budynku</div>
           <button type="button" class="btn btn-purple" onclick="refreshAIAnalysis()">🔄 Odśwież analizę AI</button>
         </div>
         <ul class="ai-list" id="aiCorrInsights"></ul>
@@ -1264,7 +1217,7 @@
               <th>Okres (dni)</th>
               <th>Spalanie (kg/d)</th>
               <th>Temp. (°C)</th>
-              <th>Popiół / Notatka</th>
+              <th>Notatka</th>
               <th>Akcje</th>
             </tr>
           </thead>
@@ -1293,25 +1246,6 @@
         </div>
       </div>
 
-      <div class="card">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-          <h2 style="margin-bottom:0;">🧹 Historia czyszczenia kotła i popiołu</h2>
-          <button type="button" class="btn btn-green btn-sm" onclick="logBoilerCleaning()">+ Zapisz czyszczenie</button>
-        </div>
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Data i godzina</th>
-                <th>Spalono przed czyszczeniem</th>
-                <th>Uwagi</th>
-                <th>Akcja</th>
-              </tr>
-            </thead>
-            <tbody id="cleaningsBody"></tbody>
-          </table>
-        </div>
-      </div>
     </div>
   </section>
 
@@ -1397,10 +1331,6 @@
               <input type="number" id="setEfficiency" step="1" min="10" max="100" required />
             </div>
             <div class="form-group">
-              <label for="setCleanThreshold">Alert czyszczenia co (kg)</label>
-              <input type="number" id="setCleanThreshold" step="10" min="50" placeholder="np. 300" required />
-            </div>
-            <div class="form-group">
               <label for="setCity">Miejscowość (dla pogody)</label>
               <div style="display:flex; gap:6px;">
                 <input type="text" id="setCity" placeholder="np. Łapy" />
@@ -1483,15 +1413,6 @@
         <div class="form-group" id="editTempGroup">
           <label for="editTemp">Temperatura zewn. (°C)</label>
           <input type="number" id="editTemp" step="0.1" />
-        </div>
-        <div class="form-group" id="editAshGroup">
-          <label for="editAsh">Ocena popiołu</label>
-          <select id="editAsh">
-            <option value="">— brak oceny —</option>
-            <option value="good">🟢 Sypki popiół</option>
-            <option value="medium">🟡 Lekkie spieki</option>
-            <option value="bad">🔴 Koks / Sadza</option>
-          </select>
         </div>
         <div class="form-group" style="grid-column: 1 / -1;">
           <label for="editNote">Notatka / Opis</label>
@@ -1814,125 +1735,6 @@
   }
 
   // ==========================================
-  // OCENA POPIOŁU + ANALIZA WIZYJNA AI ZE ZDJĘCIA
-  // ==========================================
-  function selectAshQuality(val) {
-    const hidden = document.getElementById('feedAshQuality');
-    const current = hidden.value;
-    const nextVal = (current === val) ? '' : val;
-    hidden.value = nextVal;
-
-    document.querySelectorAll('.ash-btn').forEach(btn => {
-      btn.classList.remove('selected-good', 'selected-medium', 'selected-bad');
-      if (btn.dataset.ash === nextVal) {
-        btn.classList.add('selected-' + nextVal);
-      }
-    });
-  }
-
-  function formatAshBadge(ash) {
-    if (ash === 'good') return '<span class="badge" style="background:var(--green-soft); color:#6ee7b7;">🟢 Sypki popiół</span>';
-    if (ash === 'medium') return '<span class="badge" style="background:rgba(245,158,11,0.18); color:#fde68a;">🟡 Lekkie spieki</span>';
-    if (ash === 'bad') return '<span class="badge" style="background:var(--red-soft); color:#fca5a5;">🔴 Koks / Sadza</span>';
-    return '';
-  }
-
-  function handleAshPhotoUpload(event) {
-    const file = event.target.files[0];
-    if (!file) return;
-
-    const reader = new FileReader();
-    reader.onload = function (e) {
-      const img = new Image();
-      img.onload = function () {
-        const preview = document.getElementById('ashPhotoPreview');
-        const wrap = document.getElementById('ashAiResultWrap');
-        const titleEl = document.getElementById('ashAiVerdictTitle');
-        const descEl = document.getElementById('ashAiVerdictDesc');
-
-        preview.src = e.target.result;
-        preview.style.display = 'block';
-        wrap.style.display = 'flex';
-
-        // Analiza wizyjna obrazu popiołu na Canvasie (jasność, odcienie szarości vs czerń sadzy, kontrast grudek/spieków)
-        const canvas = document.createElement('canvas');
-        const size = 120;
-        canvas.width = size;
-        canvas.height = size;
-        const ctx = canvas.getContext('2d');
-        ctx.drawImage(img, 0, 0, size, size);
-        const pixels = ctx.getImageData(0, 0, size, size).data;
-
-        let sumLum = 0;
-        let darkPixels = 0;
-        let brightAshPixels = 0;
-        let edgeDiffSum = 0;
-        const count = size * size;
-
-        const lumGrid = new Float32Array(count);
-        for (let i = 0; i < count; i++) {
-          const r = pixels[i * 4];
-          const g = pixels[i * 4 + 1];
-          const b = pixels[i * 4 + 2];
-          const lum = 0.299 * r + 0.587 * g + 0.114 * b;
-          lumGrid[i] = lum;
-          sumLum += lum;
-          if (lum < 55) darkPixels++;
-          if (lum >= 115 && lum <= 215) brightAshPixels++;
-        }
-
-        // Wykrywanie ziarnistości / ostrych krawędzi spieków
-        for (let y = 1; y < size - 1; y++) {
-          for (let x = 1; x < size - 1; x++) {
-            const idx = y * size + x;
-            const gx = Math.abs(lumGrid[idx + 1] - lumGrid[idx - 1]);
-            const gy = Math.abs(lumGrid[idx + size] - lumGrid[idx - size]);
-            edgeDiffSum += (gx + gy);
-          }
-        }
-
-        const avgLum = sumLum / count;
-        const darkRatio = (darkPixels / count) * 100;
-        const brightRatio = (brightAshPixels / count) * 100;
-        const roughness = edgeDiffSum / count;
-
-        let verdictCode = 'good';
-        let verdictTitle = '';
-        let verdictAdvice = '';
-
-        if (darkRatio > 42 || avgLum < 68) {
-          verdictCode = 'bad';
-          verdictTitle = '🔴 AI: Ciemny popiół / Niedopalony koks i sadza';
-          verdictAdvice = `Wykryto ${darkRatio.toFixed(0)}% ciemnych frakcji (jasność ${avgLum.toFixed(0)}/255). Opał nie dopala się całkowicie – zwiększ moc nadmuchu o +3% do +5% lub wydłuż przerwę podawania o 2–3 s.`;
-        } else if (roughness > 26 || (darkRatio > 22 && roughness > 20)) {
-          verdictCode = 'medium';
-          verdictTitle = '🟡 AI: Zauważalne spieki / Grudkowata struktura';
-          verdictAdvice = `Struktura wskazuje na obecność spieków żużlowych (wskaźnik ziarnistości ${roughness.toFixed(1)}). Zbyt wysoka temperatura w palniku – obniż moc nadmuchu o -2% do -3% lub skróć czas podawania o 0,5 s.`;
-        } else {
-          verdictCode = 'good';
-          verdictTitle = '🟢 AI: Jasny, sypki popiół – spalanie optymalne';
-          verdictAdvice = `Bardzo dobry wynik (${brightRatio.toFixed(0)}% jasnego popiołu, jednorodna tekstura). Obecne nastawy nadmuchu i podawania są dobrze dobrane do kaloryczności opału.`;
-        }
-
-        titleEl.textContent = verdictTitle;
-        descEl.textContent = verdictAdvice;
-
-        // Automatycznie zaznacz odpowiedni przycisk oceny i dopisz skrót do notatki jeśli pusta
-        document.getElementById('feedAshQuality').value = '';
-        selectAshQuality(verdictCode);
-
-        const noteEl = document.getElementById('feedNote');
-        if (!noteEl.value.trim()) {
-          noteEl.value = verdictTitle.replace(/^[^\s]+\sAI:\s/, 'AI: ');
-        }
-        showToast('AI przeanalizowało zdjęcie popiołu!');
-      };
-      img.src = e.target.result;
-    };
-    reader.readAsDataURL(file);
-  }
-
-  // ==========================================
   // SILNIK OBLICZENIOWY
   // ==========================================
   function getCalculatedMetrics() {
@@ -1940,7 +1742,6 @@
     const pricePerKg = (Number(state.settings.pricePerTon) || 0) / 1000;
     const calorific = Number(state.settings.calorificMJ) || 26;
     const eff = (Number(state.settings.efficiencyPct) || 85) / 100;
-    const cleanThresholdKg = Number(state.settings.cleanThresholdKg) || 300;
 
     const sortedFeeds = [...state.feeds].sort((a, b) => new Date(a.date) - new Date(b.date));
 
@@ -2022,23 +1823,6 @@
     const totalAvailableKg = stockKg + remainingInHopperKg;
     const forecastDays = avgDailyKg > 0 ? totalAvailableKg / avgDailyKg : null;
 
-    // Licznik czyszczenia kotła (ile kg wsypano/spalono od ostatniego czyszczenia)
-    const sortedCleanings = [...(state.cleanings || [])].sort((a, b) => new Date(a.date) - new Date(b.date));
-    const lastCleaning = sortedCleanings.length > 0 ? sortedCleanings[sortedCleanings.length - 1] : null;
-    const lastCleanTime = lastCleaning ? new Date(lastCleaning.date).getTime() : 0;
-
-    let burnedSinceCleanKg = 0;
-    cycles.forEach(c => {
-      const cTime = new Date(c.date).getTime();
-      if (cTime > lastCleanTime) {
-        if (c.status === 'closed') {
-          burnedSinceCleanKg += c.weightKg;
-        } else if (avgDailyKg > 0) {
-          burnedSinceCleanKg += Math.min(c.weightKg, c.durationDays * avgDailyKg);
-        }
-      }
-    });
-
     const dailyMap = {};
     closedCycles.forEach(c => {
       const start = new Date(c.date);
@@ -2083,9 +1867,6 @@
       avgDailyPln,
       costPerKwh,
       forecastDays,
-      cleanThresholdKg,
-      lastCleaning,
-      burnedSinceCleanKg,
       dailyMap,
       weekKg,
       weekPln: weekKg * pricePerKg,
@@ -2109,35 +1890,6 @@
       hour: '2-digit',
       minute: '2-digit'
     });
-  }
-
-  // Czyszczenie kotła
-  function logBoilerCleaning() {
-    const m = getCalculatedMetrics();
-    const now = new Date();
-    now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
-    const isoNow = now.toISOString().slice(0, 16);
-
-    const noteInput = prompt('Opcjonalna uwaga do czyszczenia (np. pełna szuflada popiołu, czysto):', 'Wybranie popiołu i czyszczenie wymiennika');
-    if (noteInput === null) return;
-
-    if (!state.cleanings) state.cleanings = [];
-    state.cleanings.push({
-      id: Date.now(),
-      date: isoNow,
-      burnedKgAtClean: Number(m.burnedSinceCleanKg.toFixed(1)),
-      note: noteInput.trim() || 'Czyszczenie kotła'
-    });
-    saveState();
-    renderAll();
-    showToast('Zapisano czyszczenie kotła! Licznik wyzerowany.');
-  }
-
-  function deleteCleaning(id) {
-    state.cleanings = (state.cleanings || []).filter(c => c.id !== id);
-    saveState();
-    renderAll();
-    showToast('Usunięto wpis czyszczenia');
   }
 
   // Silnik Analizy AI pod wykresami
@@ -2170,14 +1922,6 @@
             corrItems.push(`Współczynnik wrażliwości budynku: każdy spadek temperatury zewnętrznej o 1 °C zwiększa zużycie średnio o +${extraKgPerDeg.toFixed(2)} kg/dobę (+${formatPln(extraPlnPerDeg)}/dobę).`);
           }
         }
-      }
-
-      // Analiza jakości popiołu z wpisów
-      const ashCounts = { good: 0, medium: 0, bad: 0 };
-      m.cycles.forEach(c => { if (c.ash && ashCounts[c.ash] !== undefined) ashCounts[c.ash]++; });
-      const totalAshRated = ashCounts.good + ashCounts.medium + ashCounts.bad;
-      if (totalAshRated > 0) {
-        corrItems.push(`Jakość spalania (na podstawie ${totalAshRated} ocen popiołu): ${ashCounts.good}x sypki popiół, ${ashCounts.medium}x lekkie spieki, ${ashCounts.bad}x koks/sadza. ${ashCounts.bad > 0 ? 'Zalecana lekka korekta nadmuchu w zakładce Nastawy Sterownika.' : 'Utrzymujesz bardzo dobrą czystość spalania.'}`);
       }
 
       if (m.ongoingCycle && m.ongoingCycle.avgTemp !== null && m.avgDailyKg > 0) {
@@ -2263,11 +2007,6 @@
   function renderAll() {
     const m = getCalculatedMetrics();
 
-    document.getElementById('lblBagWeight').textContent = m.bw;
-    [1, 2, 3, 4, 8].forEach(n => {
-      const el = document.getElementById(`qb${n}`);
-      if (el) el.textContent = `${n * m.bw} kg`;
-    });
     updateFeedPreview();
 
     const fullPriceEl = document.getElementById('fullStockPriceInfo');
@@ -2301,31 +2040,6 @@
       curWeatherEl.textContent = '🌦️ Śr. temp. od zasypu: —';
     }
 
-    // KPI Czyszczenie kotła
-    const cleanPct = Math.min(100, (m.burnedSinceCleanKg / m.cleanThresholdKg) * 100);
-    const cleanCard = document.getElementById('cleaningKpiCard');
-    const cleanFill = document.getElementById('cleanProgressFill');
-    document.getElementById('kpiCleanKg').textContent = `${m.burnedSinceCleanKg.toFixed(0)} / ${m.cleanThresholdKg} kg`;
-    cleanFill.style.width = `${cleanPct}%`;
-
-    if (cleanPct >= 100) {
-      cleanFill.style.background = '#ef4444';
-      cleanCard.classList.add('card-alert');
-      document.getElementById('kpiCleanSub').innerHTML = `<strong style="color:#fca5a5;">⚠️ Czas wyczyścić wymiennik i popielnik!</strong>`;
-    } else if (cleanPct >= 80) {
-      cleanFill.style.background = '#f59e0b';
-      cleanCard.classList.remove('card-alert');
-      document.getElementById('kpiCleanSub').textContent = m.lastCleaning
-        ? `Zbliża się czyszczenie (ost. ${formatDateTime(m.lastCleaning.date).slice(0, 10)})`
-        : 'Zbliża się termin czyszczenia';
-    } else {
-      cleanFill.style.background = '#10b981';
-      cleanCard.classList.remove('card-alert');
-      document.getElementById('kpiCleanSub').textContent = m.lastCleaning
-        ? `Ostatnio: ${formatDateTime(m.lastCleaning.date)}`
-        : 'Ostatnie czyszczenie: brak wpisu';
-    }
-
     // Okresowe
     document.getElementById('statWeekKg').textContent = `${m.weekKg.toFixed(1)} kg`;
     document.getElementById('statWeekPln').textContent = formatPln(m.weekPln);
@@ -2346,7 +2060,7 @@
           : `<span class="badge badge-done">${c.durationDays.toFixed(1)} dni</span>`}</td>
         <td data-label="Spalanie dobowe">${c.status === 'ongoing' ? '<em>trwa...</em>' : `<strong>${c.dailyKg.toFixed(2)} kg/d</strong>`}</td>
         <td data-label="Śr. temperatura">${c.avgTemp !== null ? `<strong>${c.avgTemp.toFixed(1)} °C</strong>${c.weatherStats ? ' 🌦️' : ''}` : '—'}</td>
-        <td data-label="Popiół / Uwagi"><span>${formatAshBadge(c.ash)} ${c.note || '—'}</span></td>
+        <td data-label="Uwagi"><span>${c.note || '—'}</span></td>
       </tr>
     `).join('') || '<tr><td colspan="7" style="text-align:center; color:var(--text-muted);">Brak zarejestrowanych zasypów.</td></tr>';
     document.getElementById('recentFeedsBody').innerHTML = recentHtml;
@@ -2362,7 +2076,7 @@
           : `${c.durationDays.toFixed(2)} dni`}</td>
         <td data-label="Spalanie">${c.status === 'ongoing' ? '—' : `<strong>${c.dailyKg.toFixed(2)} kg/d</strong>`}</td>
         <td data-label="Temperatura">${c.avgTemp !== null ? `<strong>${c.avgTemp.toFixed(1)} °C</strong>${c.weatherStats ? ' 🌦️' : ''}` : '—'}</td>
-        <td data-label="Popiół / Notatka"><span>${formatAshBadge(c.ash)} ${c.note || '—'}</span></td>
+        <td data-label="Notatka"><span>${c.note || '—'}</span></td>
         <td data-label="Akcje" style="white-space:nowrap; gap:6px;">
           <button class="btn btn-outline btn-sm" onclick="openEditModal('feed', ${c.id})">✏️ Edytuj</button>
           <button class="btn btn-danger" onclick="deleteFeed(${c.id})">Usuń</button>
@@ -2390,17 +2104,6 @@
     }).join('') || '<tr><td colspan="6" style="text-align:center; color:var(--text-muted);">Brak dostaw w magazynie.</td></tr>';
     document.getElementById('deliveriesBody').innerHTML = delHtml;
 
-    // Czyszczenia
-    const cleanHtml = [...(state.cleanings || [])].reverse().map(cl => `
-      <tr>
-        <td data-label="Data i godzina">${formatDateTime(cl.date)}</td>
-        <td data-label="Spalono przed">${cl.burnedKgAtClean ?? 0} kg</td>
-        <td data-label="Uwagi">${cl.note || '—'}</td>
-        <td data-label="Akcja"><button class="btn btn-danger" onclick="deleteCleaning(${cl.id})">Usuń</button></td>
-      </tr>
-    `).join('') || '<tr><td colspan="4" style="text-align:center; color:var(--text-muted);">Brak zapisanych czyszczeń.</td></tr>';
-    document.getElementById('cleaningsBody').innerHTML = cleanHtml;
-
     // Nastawy
     const prHtml = state.presets.map(p => `
       <tr>
@@ -2423,7 +2126,6 @@
     document.getElementById('setPriceTon').value = state.settings.pricePerTon;
     document.getElementById('setCalorific').value = state.settings.calorificMJ;
     document.getElementById('setEfficiency').value = state.settings.efficiencyPct;
-    document.getElementById('setCleanThreshold').value = state.settings.cleanThresholdKg || 300;
     document.getElementById('setCity').value = state.settings.city;
     document.getElementById('setLat').value = state.settings.lat;
     document.getElementById('setLon').value = state.settings.lon;
@@ -2441,10 +2143,6 @@
   }
   document.getElementById('feedBags').addEventListener('input', updateFeedPreview);
 
-  function quickFillBags(n) {
-    document.getElementById('feedBags').value = n;
-    updateFeedPreview();
-  }
 
   // ==========================================
   // MODAL EDYCJI WPISÓW (ZASYPY I DOSTAWY)
@@ -2460,12 +2158,10 @@
       document.getElementById('editDateTimeGroup').style.display = 'flex';
       document.getElementById('editDateOnlyGroup').style.display = 'none';
       document.getElementById('editTempGroup').style.display = 'flex';
-      document.getElementById('editAshGroup').style.display = 'flex';
 
       document.getElementById('editBags').value = item.bags;
       document.getElementById('editDateTime').value = item.date.slice(0, 16);
       document.getElementById('editTemp').value = item.temp ?? '';
-      document.getElementById('editAsh').value = item.ash || '';
       document.getElementById('editNote').value = item.note || '';
     } else {
       const item = state.deliveries.find(d => d.id === id);
@@ -2474,7 +2170,6 @@
       document.getElementById('editDateTimeGroup').style.display = 'none';
       document.getElementById('editDateOnlyGroup').style.display = 'flex';
       document.getElementById('editTempGroup').style.display = 'none';
-      document.getElementById('editAshGroup').style.display = 'none';
 
       document.getElementById('editBags').value = item.bags;
       document.getElementById('editDateOnly').value = item.date.slice(0, 10);
@@ -2506,7 +2201,6 @@
           bags,
           date: document.getElementById('editDateTime').value,
           temp: tempVal !== '' ? Number(tempVal) : null,
-          ash: document.getElementById('editAsh').value,
           note
         };
       }
@@ -2537,7 +2231,6 @@
     const bags = Number(document.getElementById('feedBags').value);
     const date = document.getElementById('feedDate').value;
     const tempVal = document.getElementById('feedTemp').value;
-    const ash = document.getElementById('feedAshQuality').value;
     const note = document.getElementById('feedNote').value.trim();
 
     if (!bags || bags <= 0 || !date) return;
@@ -2547,7 +2240,6 @@
       bags,
       date,
       temp: tempVal !== '' ? Number(tempVal) : null,
-      ash,
       note
     });
     saveState();
@@ -2555,9 +2247,6 @@
     syncHistoricalWeatherForCycles(false);
 
     document.getElementById('feedNote').value = '';
-    document.getElementById('feedAshQuality').value = '';
-    document.querySelectorAll('.ash-btn').forEach(b => b.classList.remove('selected-good', 'selected-medium', 'selected-bad'));
-    document.getElementById('ashAiResultWrap').style.display = 'none';
     setDefaultFormDates();
     showToast(`Zapisano zasyp: ${bags} worków!`);
   });
@@ -2608,7 +2297,6 @@
       pricePerTon: Number(document.getElementById('setPriceTon').value) || 1500,
       calorificMJ: Number(document.getElementById('setCalorific').value) || 26,
       efficiencyPct: Number(document.getElementById('setEfficiency').value) || 85,
-      cleanThresholdKg: Number(document.getElementById('setCleanThreshold').value) || 300,
       city: document.getElementById('setCity').value.trim() || 'Łapy',
       lat: parseCoord(document.getElementById('setLat').value, 52.9906),
       lon: parseCoord(document.getElementById('setLon').value, 22.8853)
@@ -3114,3 +2802,4 @@
 </script>
 </body>
 </html>
+
