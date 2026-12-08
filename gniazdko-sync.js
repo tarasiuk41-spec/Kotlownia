@@ -85,7 +85,20 @@ export function mountGniazdkoSync({connect,refresh,disconnect,status,manage,onRo
       const state=hex(crypto.getRandomValues(new Uint8Array(16)));
       const verifier=hex(crypto.getRandomValues(new Uint8Array(32)));
       const proof=hex(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier))));
-      sessionStorage.setItem(PENDING,JSON.stringify({state,verifier,until:Date.now()+900000}));
+      const record=JSON.stringify({state,verifier,until:Date.now()+900000});
+      let saved=false;
+      try{
+        // A standalone Android window may come back as a different tab of this profile.
+        for(let i=localStorage.length-1;i>=0;i--){
+          const key=localStorage.key(i);
+          if(!key?.startsWith(PENDING+'.'))continue;
+          try{if(JSON.parse(localStorage.getItem(key))?.until>Date.now())continue;}catch{}
+          localStorage.removeItem(key);
+        }
+        localStorage.setItem(PENDING+'.'+state,record);saved=true;
+      }catch{}
+      try{sessionStorage.setItem(PENDING,record);saved=true;}catch{}
+      if(!saved)throw Error('Storage unavailable');
       location.assign(LINK+'?'+new URLSearchParams({state,proof}));
     }catch{
       connect.disabled=false;
@@ -96,15 +109,24 @@ export function mountGniazdkoSync({connect,refresh,disconnect,status,manage,onRo
     status.textContent='Zapisuję połączenie z Gniazdkiem…';
     connect.disabled=true;
     try{
-      const pending=JSON.parse(sessionStorage.getItem(PENDING)||'null');
-      sessionStorage.removeItem(PENDING);
-      if(!pending||pending.until<=Date.now()||value.get('state')!==pending.state||
-        !/^[a-f0-9]{64}$/.test(value.get('pair')||'')||!/^[a-f0-9]{64}$/.test(pending.verifier||'')){
-        throw Error('Nie udało się dokończyć zgody w tej karcie. Naciśnij „Połącz z Gniazdkiem” ponownie.');
+      const state=value.get('state')||'';
+      const code=value.get('pair')||'';
+      let pending;
+      if(/^[a-f0-9]{32}$/.test(state)&&/^[a-f0-9]{64}$/.test(code)){
+        for(const [getStorage,key] of [[()=>sessionStorage,PENDING],[()=>localStorage,PENDING+'.'+state]]){
+          try{
+            const storage=getStorage();
+            const candidate=JSON.parse(storage.getItem(key)||'null');
+            if(candidate?.state===state&&candidate.until>Date.now()&&/^[a-f0-9]{64}$/.test(candidate.verifier||'')){
+              pending=candidate;storage.removeItem(key);
+            }
+          }catch{}
+        }
       }
+      if(!pending)throw Error('Nie udało się dokończyć zgody w tej przeglądarce. Otwórz Kotłownię z adresu w Chrome, nie z ikony, i połącz z tej karty.');
       const res=await fetch(EXCHANGE,{method:'POST',credentials:'omit',cache:'no-store',
         headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout(16000),
-        body:JSON.stringify({code:value.get('pair'),verifier:pending.verifier})});
+        body:JSON.stringify({code,verifier:pending.verifier})});
       const result=await res.json();
       if(!res.ok||!validGrant(result))throw Error(result.error||'Nie udało się zapisać połączenia.');
       const stored=save({token:result.token,expires:result.expires});

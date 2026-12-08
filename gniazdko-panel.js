@@ -1,6 +1,6 @@
 import {CSV_LIMIT,FEEDER_KG_PER_MIN,hopperEstimate,loadGniazdkoRows,mergeRows,parseGniazdkoCsv,todayReading,warsawDay} from './gniazdko-import.js';
 import {mountAB} from './kotlownia-ab.js';
-import {mountGniazdkoSync} from './gniazdko-sync.js?v=same-tab-1';
+import {mountGniazdkoSync} from './gniazdko-sync.js?v=android-tab-2';
 
 const byId=id=>document.getElementById(id);
 const fmt=new Intl.NumberFormat('pl-PL',{maximumFractionDigits:1});
