@@ -977,7 +977,24 @@
     body.view-desktop .quick-bags {
       grid-template-columns: repeat(5, 1fr);
     }
-  </style>
+  
+    .today-card,.ab-card{margin-bottom:16px}
+    .today-title-row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+    .today-title-row h2{margin-bottom:0}
+    #todayDate{font-weight:500;font-size:.81rem;color:var(--text-muted);margin-left:.35em}
+    .today-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:12px 0}
+    .today-metrics>div{background:var(--bg-input);border:1px solid var(--border);border-radius:10px;padding:10px 12px;min-width:0}
+    .today-metrics dt{font-size:.77rem;color:var(--text-muted);line-height:1.35}
+    .today-metrics dd{margin:.25rem 0 0;font-size:clamp(1.05rem,3vw,1.42rem);font-weight:750}
+    #gniazdoImport{margin-top:12px;border-top:1px solid var(--border);padding-top:10px}
+    #gniazdoImport summary,#kotlowniaAB summary{cursor:pointer;font-weight:650}
+    #gniazdoImport p,#gniazdoImport a{margin:.5rem 0;overflow-wrap:anywhere}
+    #gniazdoImport a{color:var(--blue)}
+    #gniazdoImportForm{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px}
+    #gniazdoImportForm input{max-width:min(100%,360px);min-width:0}
+    #kotlowniaAB input,#kotlowniaAB button{max-width:100%;min-width:0}
+    @media(max-width:680px){.today-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
 </head>
 <body>
 
@@ -1013,6 +1030,33 @@
 
   <!-- TAB 1: PULPIT I ZASYP -->
   <section id="tab-dashboard" class="tab-panel active">
+    <section class="card today-card" aria-labelledby="todayHeading">
+      <div class="today-title-row">
+        <h2 id="todayHeading">Dzisiaj <span id="todayDate"></span></h2>
+        <button id="pasteFeederReading" class="btn btn-outline btn-sm" type="button">Importuj CSV</button>
+      </div>
+      <dl class="today-metrics">
+        <div><dt>Spalono z podajnika</dt><dd class="highlight-green" id="kpiFeederBurn">—</dd></div>
+        <div><dt>Koszt przy obecnej cenie</dt><dd id="todayFuelCost">—</dd></div>
+        <div><dt>W zasobniku · szacunek</dt><dd id="todayHopper">—</dd></div>
+        <div><dt>Zasobnik wystarczy na</dt><dd id="todayHopperDays">—</dd></div>
+      </dl>
+      <p class="kpi-sub" id="kpiFeederDetails" role="status">Brak pomiarów z dzisiaj. Wczytaj plik z Mojego gniazdka.</p>
+      <details id="gniazdoImport">
+        <summary>Pomiary z Mojego gniazdka</summary>
+        <p>W Moim gniazdku pobierz CSV do Kotłowni dla wybranego dnia. Wczytaj tu pliki z obu dni przed porównaniem nastaw.</p>
+        <a href="https://moje-gniazdko.tarasiuk41.workers.dev/" target="_blank" rel="noopener noreferrer">Otwórz Moje gniazdko</a>
+        <form id="gniazdoImportForm">
+          <label for="gniazdoFile">Wybierz plik CSV (do 512 kB)</label>
+          <input id="gniazdoFile" type="file" accept=".csv,text/csv" required>
+          <button type="submit" class="btn btn-sm" id="gniazdoLoad">Wczytaj pomiary</button>
+        </form>
+        <p id="gniazdoImportStatus" role="status"></p>
+        <p id="gniazdoStored" class="kpi-sub"></p>
+        <p class="kpi-sub">Pomiary zostają w tej przeglądarce. Nie zmieniają wpisów o zasypach ani nie trafiają do kopii XLSX. Zachowaj źródłowe pliki CSV.</p>
+      </details>
+    </section>
+
     <div class="kpi-grid">
       <div class="card">
         <div class="kpi-title"><span>Stan magazynu opału</span> <span>📦</span></div>
@@ -1025,13 +1069,6 @@
         <div class="kpi-title"><span>Średnie spalanie (zamknięte cykle)</span> <span>🔥</span></div>
         <div class="kpi-value highlight-orange" id="kpiAvgBurn">0,00 kg/dobę</div>
         <div class="kpi-sub" id="kpiAvgCost">0,00 zł/dobę | 0,00 zł/kWh</div>
-      </div>
-
-      <div class="card">
-        <div class="kpi-title"><span>Spalanie z podajnika dzisiaj</span> <span>🔥</span></div>
-        <div class="kpi-value highlight-green" id="kpiFeederBurn">—</div>
-        <div class="kpi-sub" id="kpiFeederDetails" role="status">Pobierz dzisiejszy odczyt z karty Podajnik.</div>
-        <button id="pasteFeederReading" type="button">Odśwież</button>
       </div>
 
       <div class="card">
@@ -1257,6 +1294,10 @@
 
   <!-- TAB 4: DZIENNIK NASTAW STEROWNIKA -->
   <section id="tab-boiler" class="tab-panel">
+    <section class="card ab-card" id="kotlowniaAB" aria-label="Porównanie nastaw A/B">
+      <h2>Porównanie nastaw A/B</h2><p>Wczytaj pomiary z Mojego gniazdka w zakładce Pulpit.</p>
+    </section>
+
     <div class="two-col">
       <div class="card">
         <h2>🎛️ Dodaj nowy profil nastaw sterownika</h2>
@@ -2012,6 +2053,7 @@
 
   function renderAll() {
     const m = getCalculatedMetrics();
+    window.dispatchEvent(new CustomEvent("kotlownia:metrics", {detail:m}));
 
     updateFeedPreview();
 
@@ -2843,12 +2885,10 @@
     history.replaceState(null,'',location.pathname+location.search);
   }
   renderWeek();
-  document.getElementById('pasteFeederReading').onclick = () => {
-    const target = location.hostname === 'tarasiuk41-spec.github.io' ? 'github' : 'sites';
-    location.assign('https://moje-gniazdko-panel.kosa0404.chatgpt.site/?feederReturn='+target);
-  };
+
 })();
 </script>
+<script type="module" src="./gniazdko-panel.js"></script>
 </body>
 </html>
 

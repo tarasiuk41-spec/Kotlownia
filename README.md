@@ -17,3 +17,14 @@ Lekka aplikacja webowa (SPA / PWA) działająca lokalnie w przeglądarce, stworz
 1. Wrzuć wszystkie pliki z archiwum do swojego repozytorium na GitHubie (`main`).
 2. Wejdź w **Settings → Pages** i jako źródło wybierz gałąź `main` oraz folder `/ (root)`.
 3. Po chwili aplikacja będzie dostępna pod adresem `https://TWOJ_LOGIN.github.io/NAZWA_REPOZYTORIUM/`.
+
+## Pomiary z Mojego gniazdka
+
+1. W zalogowanym Moim gniazdku otwórz **Pompa → Historia**, wybierz datę i pobierz **CSV do Kotłowni**. Eksport zwraca tylko dostępne pomiary; przestawienie daty nie odpytuje ponownie Tuya.
+2. W Kotłowni otwórz **Pulpit i Zasyp → Dzisiaj → Importuj CSV**. Wczytanie tego samego pliku nie dubluje pomiarów. Wczytanie pliku z większym pokryciem aktualizuje wcześniejszy szacunek. Nie zmienia to magazynu, zasypów ani ustawień urządzeń.
+3. Dla porównania wczytaj pliki z dwóch dni. W **Nastawy Sterownika → Porównanie nastaw A/B** podaj oba dni, godzinę zmiany (czas polski) i jej opis. Porównanie używa pełnych cykli grzania WT-20, temperatury za zaworem 4D i temperatury zewnętrznej blisko startu. Jeśli brakuje porównywalnych cykli, zostaną oznaczone jako brak danych.
+4. Spalanie to szacunek z zarejestrowanego czasu podajnika i kalibracji 0,24 kg/min. Nie dolicza luk; czas zgłoszonego grzania WT-20 nie jest pomiarem poboru pompy. Prognoza zasobnika pozostaje osobnym szacunkiem z historii zasypów.
+
+Pomiary CSV, zapisane próby A/B i notatki o popiele pozostają w pamięci tej przeglądarki. Zachowaj źródłowe CSV, bo plik XLSX nadal obejmuje dotychczasowe dane Kotłowni, z wyłączeniem pomiarów CSV i nowych notatek. Zdjęcie popiołu jest tylko podglądem lokalnym.
+
+Testy logiki: `node --test tests/*.test.mjs`.
