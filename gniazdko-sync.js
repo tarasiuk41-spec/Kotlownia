@@ -1,4 +1,4 @@
-import {parseGniazdkoCsv,warsawDay} from './gniazdko-import.js';
+import {parseGniazdkoCsv,warsawDay} from './gniazdko-import.js?v=feeder-meter-4';
 
 const URL_WORKER='https://moje-gniazdko.tarasiuk41.workers.dev';
 const URL_APP='https://tarasiuk41-spec.github.io';
@@ -19,7 +19,7 @@ export function validGrant(grant,now=Date.now()){
 }
 
 async function checkDay(date,token,fetcher){
-  const res=await fetcher(READ+'?'+new URLSearchParams({date}),{
+  const res=await fetcher(READ+'?'+new URLSearchParams({date,meter:'1'}),{
     credentials:'omit',cache:'no-store',headers:{Authorization:'Bearer '+token},signal:AbortSignal.timeout(16000)
   });
   if(res.status===401)return {status:'revoked'};

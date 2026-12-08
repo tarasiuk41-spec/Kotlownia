@@ -1,9 +1,10 @@
-import {CSV_LIMIT,FEEDER_KG_PER_MIN,hopperEstimate,loadGniazdkoRows,mergeRows,parseGniazdkoCsv,todayReading,warsawDay} from './gniazdko-import.js';
+import {CSV_LIMIT,FEEDER_KG_PER_MIN,hopperEstimate,loadGniazdkoRows,mergeRows,parseGniazdkoCsv,todayReading,warsawDay} from './gniazdko-import.js?v=feeder-meter-4';
 import {mountAB} from './kotlownia-ab.js';
-import {mountGniazdkoSync} from './gniazdko-sync.js?v=approval-tab-3';
+import {mountGniazdkoSync} from './gniazdko-sync.js?v=feeder-meter-4';
 
 const byId=id=>document.getElementById(id);
 const fmt=new Intl.NumberFormat('pl-PL',{maximumFractionDigits:1});
+const meterFmt=new Intl.NumberFormat('pl-PL',{maximumFractionDigits:3});
 let rows=loadGniazdkoRows(localStorage);
 const dataKey='kotlownia.gniazdko.v1';
 const ab=mountAB(byId('kotlowniaAB'),{getRows:()=>rows});
@@ -25,10 +26,14 @@ function renderToday(metrics){
     const hours=Math.floor(reading.knownMs/3600000),minutes=Math.floor(reading.knownMs/60000)%60;
     const cost=reading.kg*metrics?.pricePerKg;
     const coverage=Math.floor(reading.coverage*100);
-    byId('kpiFeederBurn').textContent='ok. '+fmt.format(reading.kg)+' kg';
+    byId('kpiFeederBurn').textContent='ok. '+(reading.source?meterFmt:fmt).format(reading.kg)+' kg';
     byId('todayFuelCost').textContent=Number.isFinite(cost)&&metrics.pricePerKg>0
       ? new Intl.NumberFormat('pl-PL',{style:'currency',currency:'PLN'}).format(cost):'—';
-    byId('kpiFeederDetails').textContent='Szacunek z czasu pracy podajnika ('+FEEDER_KG_PER_MIN.toLocaleString('pl-PL')+
+    if(reading.source){
+      const time=new Intl.DateTimeFormat('pl-PL',{timeZone:'Europe/Warsaw',hour:'2-digit',minute:'2-digit'}).format(reading.at);
+      byId('kpiFeederDetails').textContent='Szacunek z licznika podajnika w Moim gniazdku ('+(reading.source==='TUYA'?'Tuya':'LAN')+'). Odczyt do '+time+
+        (reading.source==='LAN-default'?'. Przeliczono według domyślnych ustawień Gniazdka.':'.');
+    }else byId('kpiFeederDetails').textContent='Szacunek z czasu pracy podajnika ('+FEEDER_KG_PER_MIN.toLocaleString('pl-PL')+
       ' kg/min). Pokrycie od północy do teraz: '+coverage+'% ('+hours+' godz. '+minutes+' min pomiarów). Braki nie są doliczane.';
   }
   const days=[...new Set(rows.map(r=>warsawDay.format(r.time)))];

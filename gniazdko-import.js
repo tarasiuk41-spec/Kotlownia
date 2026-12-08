@@ -50,6 +50,7 @@ function validate(row){
   const {kind,time,end,value,knownMs,source}=row;
   const dateOK=at=>Number.isSafeInteger(at)&&at>=Date.UTC(2000,0,1)&&at<Date.UTC(2101,0,1);
   if(!dateOK(time)||typeof source!=='string'||!/^[A-Za-z0-9][A-Za-z0-9._ -]{0,31}$/.test(source))return false;
+  if(kind==='feeder_estimate')return end===null&&knownMs===null&&Number.isFinite(value)&&value>=0&&value<=1000&&['LAN','TUYA','LAN-default'].includes(source);
   if(kind==='pump')return dateOK(end)&&end>time&&end-time<=26*3600000&&value===null&&knownMs===null;
   if(kind==='supply'||kind==='outdoor')return end===null&&knownMs===null&&Number.isFinite(value)&&value>=-60&&value<=150;
   if(kind!=='feeder_day'||!dateOK(end)||!Number.isSafeInteger(value)||!Number.isSafeInteger(knownMs))return false;
@@ -71,13 +72,13 @@ export function parseGniazdkoCsv(text){
 }
 
 export function mergeRows(existing,incoming){
-  const key=r=>r.kind+':'+r.time;
+  const key=r=>r.kind+':'+(r.kind==='feeder_estimate'?warsawDay.format(r.time):r.time);
   const result=new Map(existing.filter(r=>r&&validate(r)).map(r=>[key(r),r]));
   let added=0, updated=0, unchanged=0;
   for(const row of incoming){
     const id=key(row),old=result.get(id);
-    if(old&&((row.kind==='feeder_day'&&row.knownMs<old.knownMs)||
-      (old.end===row.end&&old.value===row.value&&old.knownMs===row.knownMs&&old.source===row.source))){
+    if(old&&((row.kind==='feeder_estimate'&&row.time<old.time)||(row.kind==='feeder_day'&&row.knownMs<old.knownMs)||
+      (old.time===row.time&&old.end===row.end&&old.value===row.value&&old.knownMs===row.knownMs&&old.source===row.source))){
       unchanged++;continue;
     }
     result.set(id,row);
@@ -95,6 +96,8 @@ export function mergeRows(existing,incoming){
 
 export function todayReading(rows,now=Date.now()){
   const today=warsawDay.format(now);
+  const meter=rows.find(r=>r.kind==='feeder_estimate'&&r.time<=now&&warsawDay.format(r.time)===today);
+  if(meter)return {kg:meter.value,source:meter.source,at:meter.time};
   const row=rows.find(r=>r.kind==='feeder_day'&&warsawDay.format(r.time)===today);
   if(!row)return null;
   const elapsed=Math.max(1,Math.min(row.end,now)-row.time);
