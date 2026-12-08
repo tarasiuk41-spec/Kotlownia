@@ -6,6 +6,7 @@ const LINK=URL_WORKER+'/kotlownia-connect';
 const READ=URL_WORKER+'/api/kotlownia/sync.csv';
 const KEY='kotlownia.gniazdko.sync.v1';
 const PENDING=KEY+'.pending';
+const WAITING=KEY+'.awaiting';
 const EXCHANGE=URL_WORKER+'/api/kotlownia/exchange';
 const hex=bytes=>Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');
 export function recentWarsawDates(now=Date.now()){
@@ -35,7 +36,7 @@ export async function fetchRecentGniazdko(token,now=Date.now(),fetcher=fetch){
 }
 
 export function mountGniazdkoSync({connect,refresh,disconnect,status,manage,onRows}){
-  let grant, active, lastAttempt=0;
+  let grant, active, lastAttempt=0, draft, checking=false, timer;
   try {grant=JSON.parse(localStorage.getItem(KEY)||'null');} catch{}
   const supported=location.origin===URL_APP;
   const show=()=>{
@@ -70,7 +71,7 @@ export function mountGniazdkoSync({connect,refresh,disconnect,status,manage,onRo
       }else if(data.failed){
         status.textContent='Nie udało się połączyć z Gniazdkiem. Pokazuję pomiary zapisane wcześniej.';
       }else{
-        status.textContent='W Gniazdku nie ma nowych pomiarów do wczytania z ostatnich trzech dni.';
+        status.textContent='Połączono z Gniazdkiem. Brak pomiarów do wczytania z ostatnich trzech dni.';
       }
     }catch(error){
       if(grant?.token===token)status.textContent=error.message||'Nie udało się zapisać pomiarów.';
@@ -79,31 +80,66 @@ export function mountGniazdkoSync({connect,refresh,disconnect,status,manage,onRo
       show();
     }
   }
-  connect.onclick=async()=>{
-    connect.disabled=true;
-    try{
+  function persistDraft(item){
+    for(const getStorage of [()=>localStorage,()=>sessionStorage])try{
+      const storage=getStorage();
+      if(item)storage.setItem(WAITING,JSON.stringify(item));else storage.removeItem(WAITING);
+    }catch{}
+  }
+  async function prepare(){
+    connect.removeAttribute('href');
+    if(!draft||draft.until<=Date.now()){
       const state=hex(crypto.getRandomValues(new Uint8Array(16)));
       const verifier=hex(crypto.getRandomValues(new Uint8Array(32)));
-      const proof=hex(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier))));
-      const record=JSON.stringify({state,verifier,until:Date.now()+900000});
-      let saved=false;
-      try{
-        // A standalone Android window may come back as a different tab of this profile.
-        for(let i=localStorage.length-1;i>=0;i--){
-          const key=localStorage.key(i);
-          if(!key?.startsWith(PENDING+'.'))continue;
-          try{if(JSON.parse(localStorage.getItem(key))?.until>Date.now())continue;}catch{}
-          localStorage.removeItem(key);
-        }
-        localStorage.setItem(PENDING+'.'+state,record);saved=true;
-      }catch{}
-      try{sessionStorage.setItem(PENDING,record);saved=true;}catch{}
-      if(!saved)throw Error('Storage unavailable');
-      location.assign(LINK+'?'+new URLSearchParams({state,proof}));
-    }catch{
-      connect.disabled=false;
-      status.textContent='Przeglądarka nie może zapisać zgody. Otwórz Kotłownię w zwykłej karcie i spróbuj ponownie.';
+      draft={state,verifier,until:Date.now()+600000,opened:false};
     }
+    const proof=hex(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(draft.verifier))));
+    connect.href=LINK+'?'+new URLSearchParams({state:draft.state,proof,mode:'separate'});
+  }
+  function schedule(){
+    clearTimeout(timer);
+    if(draft?.opened&&!document.hidden)timer=setTimeout(checkApproval,2500);
+  }
+  async function checkApproval(){
+    if(!draft?.opened||checking||validGrant(grant)||document.hidden)return;
+    const pending=draft;
+    if(pending.until<=Date.now()){
+      draft=null;persistDraft(null);
+      status.textContent='Czas na potwierdzenie minął. Otwórz połączenie ponownie.';
+      await prepare().catch(()=>{});
+      return;
+    }
+    checking=true;
+    try{
+      const response=await fetch(EXCHANGE,{method:'POST',credentials:'omit',cache:'no-store',
+        headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout(10000),
+        body:JSON.stringify({mode:'poll',verifier:pending.verifier})});
+      if(response.status===202||response.status>=500||pending!==draft)return;
+      const result=await response.json();
+      draft=null;persistDraft(null);clearTimeout(timer);
+      if(!response.ok||!validGrant(result)){
+        status.textContent=result.error||'Nie udało się dokończyć połączenia.';
+        await prepare().catch(()=>{});
+        return;
+      }
+      const stored=save({token:result.token,expires:result.expires});
+      show();
+      await sync();
+      if(!stored)status.textContent+=' Przeglądarka nie zapisała połączenia na następne otwarcie.';
+    }catch{
+      if(pending===draft)status.textContent='Czekam na potwierdzenie dostępu w Gniazdku.';
+    }finally{checking=false;schedule();}
+  }
+  connect.onclick=event=>{
+    if(!draft||draft.until<=Date.now()||!connect.hasAttribute('href')){
+      event.preventDefault();
+      status.textContent='Przygotowuję połączenie. Naciśnij przycisk za chwilę.';
+      prepare().catch(()=>{status.textContent='Nie można przygotować połączenia w tej przeglądarce.';});
+      return;
+    }
+    draft.opened=true;persistDraft(draft);
+    status.textContent='Po potwierdzeniu zgody wróć do tej karty Kotłowni. Pomiary pobiorą się same.';
+    schedule();
   };
   async function finishPair(value){
     status.textContent='Zapisuję połączenie z Gniazdkiem…';
@@ -151,8 +187,19 @@ export function mountGniazdkoSync({connect,refresh,disconnect,status,manage,onRo
     }catch{status.textContent='Nie udało się odwołać połączenia. Spróbuj ponownie lub cofnij dostęp w Gniazdku.';}
     finally{disconnect.disabled=false;show();}
   };
+  window.addEventListener('storage',event=>{
+    if(event.key!==KEY||!draft?.opened)return;
+    try{
+      const changed=JSON.parse(event.newValue||'null');
+      if(!validGrant(changed))return;
+      grant=changed;draft=null;persistDraft(null);clearTimeout(timer);show();sync();
+    }catch{}
+  });
   document.addEventListener('visibilitychange',()=>{
-    if(!document.hidden&&Date.now()-lastAttempt>180000)sync();
+    if(!document.hidden){
+      if(draft?.opened)checkApproval();
+      if(Date.now()-lastAttempt>180000)sync();
+    }
   });
   show();
   if(!supported){
@@ -162,6 +209,15 @@ export function mountGniazdkoSync({connect,refresh,disconnect,status,manage,onRo
     history.replaceState(history.state,'',location.pathname+location.search);
     finishPair(value);
   }else if(validGrant(grant))sync();
-  else status.textContent=grant?'Połączenie wygasło. Połącz ponownie, aby pobierać pomiary.':'Połącz raz, aby Kotłownia pobierała dane przy otwarciu.';
+  else{
+    for(const getStorage of [()=>localStorage,()=>sessionStorage])try{
+      const item=JSON.parse(getStorage().getItem(WAITING)||'null');
+      if(item?.opened&&item.until>Date.now()&&/^[a-f0-9]{32}$/.test(item.state||'')&&/^[a-f0-9]{64}$/.test(item.verifier||'')){
+        draft=item;break;
+      }
+    }catch{}
+    status.textContent=draft?'Czekam na potwierdzenie dostępu w Gniazdku.':grant?'Połączenie wygasło. Połącz ponownie, aby pobierać pomiary.':'Połącz raz, aby Kotłownia pobierała dane przy otwarciu.';
+    prepare().then(()=>{if(draft?.opened)checkApproval();}).catch(()=>{status.textContent='Nie można przygotować połączenia w tej przeglądarce.';});
+  }
   return {sync};
 }
