@@ -13,8 +13,8 @@
   <link rel="apple-touch-icon" href="./lew-192.png" />
 
   <!-- Chart.js & SheetJS CDN -->
-  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js" integrity="sha384-JUh163oCRItcbPme8pYnROHQMC6fNKTBWtRG3I3I0erJkzNgL7uxKlNwcrcFKeqF" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" integrity="sha384-vtjasyidUo0kW94K5MXDXntzOJpQgBKXmE7e2Ga4LG0skTTLeBi97eFAXsqewJjw" crossorigin="anonymous"></script>
 
   <style>
     :root {
@@ -992,6 +992,8 @@
     #gniazdoImport a{color:var(--blue)}
     #gniazdoImportForm{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px}
     #gniazdoImportForm input{max-width:min(100%,360px);min-width:0}
+    .sync-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px}
+    .sync-actions [hidden]{display:none!important}
     #kotlowniaAB input,#kotlowniaAB button{max-width:100%;min-width:0}
     @media(max-width:680px){.today-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
@@ -1033,7 +1035,7 @@
     <section class="card today-card" aria-labelledby="todayHeading">
       <div class="today-title-row">
         <h2 id="todayHeading">Dzisiaj <span id="todayDate"></span></h2>
-        <button id="pasteFeederReading" class="btn btn-outline btn-sm" type="button">Importuj CSV</button>
+        <button id="pasteFeederReading" class="btn btn-outline btn-sm" type="button">Pomiary z Gniazdka</button>
       </div>
       <dl class="today-metrics">
         <div><dt>Spalono z podajnika</dt><dd class="highlight-green" id="kpiFeederBurn">—</dd></div>
@@ -1042,9 +1044,16 @@
         <div><dt>Zasobnik wystarczy na</dt><dd id="todayHopperDays">—</dd></div>
       </dl>
       <p class="kpi-sub" id="kpiFeederDetails" role="status">Brak pomiarów z dzisiaj. Wczytaj plik z Mojego gniazdka.</p>
+  <p class="kpi-sub" id="gnSyncStatus" role="status">Sprawdzam połączenie…</p>
       <details id="gniazdoImport">
         <summary>Pomiary z Mojego gniazdka</summary>
-        <p>W Moim gniazdku pobierz CSV do Kotłowni dla wybranego dnia. Wczytaj tu pliki z obu dni przed porównaniem nastaw.</p>
+        <div class="sync-actions" aria-label="Połączenie z Moim gniazdkiem">
+          <button type="button" class="btn btn-sm" id="gnSyncConnect" hidden>Połącz z Gniazdkiem</button>
+          <button type="button" class="btn btn-outline btn-sm" id="gnSyncRefresh" hidden>Pobierz teraz</button>
+          <button type="button" class="btn btn-outline btn-sm" id="gnSyncDisconnect" hidden>Rozłącz</button>
+          <a id="gnSyncManage" href="https://moje-gniazdko.tarasiuk41.workers.dev/kotlownia-connect" target="_blank" rel="noopener noreferrer" hidden>Zarządzaj dostępem</a>
+        </div>
+        <p>Plik CSV można nadal wczytać ręcznie, np. dla starszych pomiarów.</p>
         <a href="https://moje-gniazdko.tarasiuk41.workers.dev/" target="_blank" rel="noopener noreferrer">Otwórz Moje gniazdko</a>
         <form id="gniazdoImportForm">
           <label for="gniazdoFile">Wybierz plik CSV (do 512 kB)</label>

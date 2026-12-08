@@ -28,3 +28,9 @@ Lekka aplikacja webowa (SPA / PWA) działająca lokalnie w przeglądarce, stworz
 Pomiary CSV, zapisane próby A/B i notatki o popiele pozostają w pamięci tej przeglądarki. Zachowaj źródłowe CSV, bo plik XLSX nadal obejmuje dotychczasowe dane Kotłowni, z wyłączeniem pomiarów CSV i nowych notatek. Zdjęcie popiołu jest tylko podglądem lokalnym.
 
 Testy logiki: `node --test tests/*.test.mjs`.
+
+### Automatyczne pobieranie przy otwarciu
+
+Na GitHub Pages otwórz **Dzisiaj → Pomiary z Gniazdka → Połącz z Gniazdkiem**. W oknie prywatnego Gniazdka zatwierdź dostęp do odczytów. W tej przeglądarce Kotłownia będzie potem samodzielnie pobierać ostatnie trzy dni. Dostęp jest tylko do wybranych zapisanych pomiarów, nie do sterowania, hasła panelu ani kluczy Tuya. Uprawnienie można odwołać przyciskiem **Rozłącz** lub w Gniazdku przez **Zarządzaj dostępem**; wygasa po 180 dniach. Stare pomiary można nadal wczytać ręcznie z CSV.
+
+Nowa funkcja wymaga wdrożenia zgodnej wersji Mojego gniazdka na Cloudflare. Stare odczyty lokalne pozostają dostępne przy przerwie.

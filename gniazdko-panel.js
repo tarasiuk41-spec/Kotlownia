@@ -1,5 +1,6 @@
 import {CSV_LIMIT,FEEDER_KG_PER_MIN,hopperEstimate,loadGniazdkoRows,mergeRows,parseGniazdkoCsv,todayReading,warsawDay} from './gniazdko-import.js';
 import {mountAB} from './kotlownia-ab.js';
+import {mountGniazdkoSync} from './gniazdko-sync.js';
 
 const byId=id=>document.getElementById(id);
 const fmt=new Intl.NumberFormat('pl-PL',{maximumFractionDigits:1});
@@ -34,6 +35,18 @@ function renderToday(metrics){
   byId('gniazdoStored').textContent=rows.length?'Zapisano '+rows.length+' wierszy z '+days.length+' '+(days.length===1?'dnia.':'dni.'):'Brak wczytanych plików.';
 }
 const redraw=()=>renderToday(window.getCalculatedMetrics());
+function applyIncoming(incoming){
+  const {rows:next,added,updated,unchanged}=mergeRows(loadGniazdkoRows(localStorage),incoming);
+  try{localStorage.setItem(dataKey,JSON.stringify(next));}
+  catch{throw Error('Przeglądarka nie zapisała pomiarów. Dotychczasowe dane pozostają bez zmian.');}
+  rows=next;
+  redraw();
+  ab.render();
+  return {added,updated,unchanged};
+}
+mountGniazdkoSync({connect:byId('gnSyncConnect'),refresh:byId('gnSyncRefresh'),
+  disconnect:byId('gnSyncDisconnect'),status:byId('gnSyncStatus'),manage:byId('gnSyncManage'),onRows:applyIncoming});
+
 byId('pasteFeederReading').onclick=()=>{
   byId('gniazdoImport').open=true;
   byId('gniazdoFile').focus();
@@ -46,12 +59,8 @@ byId('gniazdoImportForm').addEventListener('submit',async e=>{
   try{
     const file=byId('gniazdoFile').files[0];
     if(!file||file.size>CSV_LIMIT)throw Error('Wybierz plik CSV do 512 kB.');
-    const {rows:next,added,updated,unchanged}=mergeRows(loadGniazdkoRows(localStorage),parseGniazdkoCsv(await file.text()));
-    try{localStorage.setItem(dataKey,JSON.stringify(next));}catch{throw Error('Przeglądarka nie zapisała pliku. Dotychczasowe pomiary pozostają bez zmian.');}
-    rows=next;
+    const {added,updated,unchanged}=applyIncoming(parseGniazdkoCsv(await file.text()));
     status.textContent='Dodano: '+added+' · Zaktualizowano: '+updated+' · Pominięto bez zmian: '+unchanged+'.';
-    redraw();
-    ab.render();
   }catch(error){status.textContent=error.message||'Nie udało się wczytać pliku.';}
   finally{button.disabled=false;}
 });
