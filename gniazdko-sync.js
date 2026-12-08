@@ -5,6 +5,9 @@ const URL_APP='https://tarasiuk41-spec.github.io';
 const LINK=URL_WORKER+'/kotlownia-connect';
 const READ=URL_WORKER+'/api/kotlownia/sync.csv';
 const KEY='kotlownia.gniazdko.sync.v1';
+const PENDING=KEY+'.pending';
+const EXCHANGE=URL_WORKER+'/api/kotlownia/exchange';
+const hex=bytes=>Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');
 export function recentWarsawDates(now=Date.now()){
   const today=warsawDay.format(now);
   const day=Date.parse(today+'T00:00:00Z');
@@ -32,7 +35,7 @@ export async function fetchRecentGniazdko(token,now=Date.now(),fetcher=fetch){
 }
 
 export function mountGniazdkoSync({connect,refresh,disconnect,status,manage,onRows}){
-  let grant, pairing, active, lastAttempt=0;
+  let grant, active, lastAttempt=0;
   try {grant=JSON.parse(localStorage.getItem(KEY)||'null');} catch{}
   const supported=location.origin===URL_APP;
   const show=()=>{
@@ -76,25 +79,42 @@ export function mountGniazdkoSync({connect,refresh,disconnect,status,manage,onRo
       show();
     }
   }
-  connect.onclick=()=>{
-    const bytes=crypto.getRandomValues(new Uint8Array(16));
-    const state=Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');
-    const popup=window.open(LINK+'#state='+state,'_blank','popup,width=560,height=610');
-    if(!popup){status.textContent='Zezwól na wyskakujące okno, by połączyć aplikacje.';return;}
-    pairing={popup,state};
-    status.textContent='Potwierdź dostęp do odczytów w otwartym Gniazdku.';
+  connect.onclick=async()=>{
+    connect.disabled=true;
+    try{
+      const state=hex(crypto.getRandomValues(new Uint8Array(16)));
+      const verifier=hex(crypto.getRandomValues(new Uint8Array(32)));
+      const proof=hex(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier))));
+      sessionStorage.setItem(PENDING,JSON.stringify({state,verifier,until:Date.now()+900000}));
+      location.assign(LINK+'?'+new URLSearchParams({state,proof}));
+    }catch{
+      connect.disabled=false;
+      status.textContent='Przeglądarka nie może zapisać zgody. Otwórz Kotłownię w zwykłej karcie i spróbuj ponownie.';
+    }
   };
-  let savedInMemoryOnly=false;
-  window.addEventListener('message',async event=>{
-    if(!pairing||event.source!==pairing.popup||event.origin!==URL_WORKER)return;
-    const value=event.data;
-    if(value?.type!=='kotlownia-measurements'||value.state!==pairing.state||!validGrant(value))return;
-    pairing=null;
-    savedInMemoryOnly=!save({token:value.token,expires:value.expires});
-    show();
-    await sync();
-    if(savedInMemoryOnly)status.textContent+=' Przeglądarka nie zapisała połączenia na następne otwarcie.';
-  });
+  async function finishPair(value){
+    status.textContent='Zapisuję połączenie z Gniazdkiem…';
+    connect.disabled=true;
+    try{
+      const pending=JSON.parse(sessionStorage.getItem(PENDING)||'null');
+      sessionStorage.removeItem(PENDING);
+      if(!pending||pending.until<=Date.now()||value.get('state')!==pending.state||
+        !/^[a-f0-9]{64}$/.test(value.get('pair')||'')||!/^[a-f0-9]{64}$/.test(pending.verifier||'')){
+        throw Error('Nie udało się dokończyć zgody w tej karcie. Naciśnij „Połącz z Gniazdkiem” ponownie.');
+      }
+      const res=await fetch(EXCHANGE,{method:'POST',credentials:'omit',cache:'no-store',
+        headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout(16000),
+        body:JSON.stringify({code:value.get('pair'),verifier:pending.verifier})});
+      const result=await res.json();
+      if(!res.ok||!validGrant(result))throw Error(result.error||'Nie udało się zapisać połączenia.');
+      const stored=save({token:result.token,expires:result.expires});
+      show();
+      await sync();
+      if(!stored)status.textContent+=' Przeglądarka nie zapisała połączenia na następne otwarcie.';
+    }catch(error){
+      status.textContent=error instanceof TypeError?'Nie udało się dokończyć połączenia z Gniazdkiem. Spróbuj ponownie.':error.message;
+    }finally{connect.disabled=false;show();}
+  }
   refresh.onclick=sync;
   disconnect.onclick=async()=>{
     if(!validGrant(grant))return;
@@ -115,6 +135,10 @@ export function mountGniazdkoSync({connect,refresh,disconnect,status,manage,onRo
   show();
   if(!supported){
     status.textContent='Automatyczne połączenie jest dostępne w Kotłowni uruchomionej na GitHub Pages.';
+  }else if(new URLSearchParams(location.hash.slice(1)).has('pair')){
+    const value=new URLSearchParams(location.hash.slice(1));
+    history.replaceState(history.state,'',location.pathname+location.search);
+    finishPair(value);
   }else if(validGrant(grant))sync();
   else status.textContent=grant?'Połączenie wygasło. Połącz ponownie, aby pobierać pomiary.':'Połącz raz, aby Kotłownia pobierała dane przy otwarciu.';
   return {sync};
