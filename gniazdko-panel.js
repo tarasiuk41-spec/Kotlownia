@@ -1,6 +1,7 @@
 import {CSV_LIMIT,FEEDER_KG_PER_MIN,hopperEstimate,loadGniazdkoRows,mergeRows,parseGniazdkoCsv,todayReading,warsawDay} from './gniazdko-import.js?v=feeder-meter-4';
 import {mountAB} from './kotlownia-ab.js';
-import {mountGniazdkoSync} from './gniazdko-sync.js?v=feeder-meter-4';
+import {mountGniazdkoSync} from './gniazdko-sync.js?v=stock-alerts-1';
+import {mountStockAlerts} from './stock-alerts.js?v=stock-alerts-1';
 
 const byId=id=>document.getElementById(id);
 const fmt=new Intl.NumberFormat('pl-PL',{maximumFractionDigits:1});
@@ -51,6 +52,7 @@ function applyIncoming(incoming){
 }
 mountGniazdkoSync({connect:byId('gnSyncConnect'),refresh:byId('gnSyncRefresh'),
   disconnect:byId('gnSyncDisconnect'),status:byId('gnSyncStatus'),manage:byId('gnSyncManage'),onRows:applyIncoming});
+mountStockAlerts(byId('stockAlerts'),()=>window.getCalculatedMetrics());
 
 byId('pasteFeederReading').onclick=()=>{
   byId('gniazdoImport').open=true;

@@ -1044,6 +1044,13 @@
         <div><dt>Zasobnik wystarczy na</dt><dd id="todayHopperDays">—</dd></div>
       </dl>
       <p class="kpi-sub" id="kpiFeederDetails" role="status">Brak dzisiejszego odczytu podajnika z Gniazdka.</p>
+      <section id="stockAlerts" aria-label="Alerty o zapasie ekogroszku">
+        <div class="sync-actions">
+          <button type="button" class="btn btn-outline btn-sm" id="stockAlertToggle">Włącz alerty o ekogroszku</button>
+          <button type="button" class="btn btn-outline btn-sm" id="stockAlertTest" hidden>Wyślij próbne powiadomienie</button>
+        </div>
+        <p class="kpi-sub" id="stockAlertStatus" role="status">Alerty przy 10 kg i 5 kg korzystają z szacunku, nie z czujnika poziomu.</p>
+      </section>
   <p class="kpi-sub" id="gnSyncStatus" role="status">Sprawdzam połączenie…</p>
       <details id="gniazdoImport">
         <summary>Pomiary z Mojego gniazdka</summary>
@@ -2897,7 +2904,7 @@
 
 })();
 </script>
-<script type="module" src="./gniazdko-panel.js?v=feeder-meter-4"></script>
+<script type="module" src="./gniazdko-panel.js?v=stock-alerts-1"></script>
 </body>
 </html>
 

@@ -52,6 +52,7 @@ export function mountGniazdkoSync({connect,refresh,disconnect,status,manage,onRo
     grant=next;
     try{
       if(next)localStorage.setItem(KEY,JSON.stringify(next));else localStorage.removeItem(KEY);
+      window.dispatchEvent(new Event('kotlownia:grant'));
       return true;
     }catch{return false;}
   }
