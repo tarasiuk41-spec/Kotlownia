@@ -6,7 +6,7 @@ Lekka aplikacja webowa (SPA / PWA) działająca lokalnie w przeglądarce, stworz
 
 - **Magazyn i Finanse (Worki / kg / PLN):** Bieżący podgląd stanu opału w workach, kilogramach oraz przeliczeniu na złotówki.
 - **Szybki Zasyp:** Rejestracja załadunku jednym kliknięciem (`+1`, `+2`, `+3`, `+4` worki) lub wpisanie dowolnej wartości.
-- **Model obliczeń „zasyp zasila okres do kolejnego zasypu”:** Ilość wsypanego opału dzielona jest przez dokładny czas do kolejnego załadunku, co precyzyjnie oddaje spalanie przy zasypywaniu zasobnika do pełna.
+- **Model obliczeń „zasyp zasila okres do kolejnego zasypu”:** Ostatni zasyp i późniejsze dosypki należą do jednego cyklu. Średnia z zamkniętych cykli służy wyłącznie do prognozy.
 - **Prognoza zapasów:** Wyliczanie szacowanej liczby dni oraz dokładnej daty wyczerpania opału na podstawie średniego spalania.
 - **Pogoda na żywo i wykresy:** Automatyczne pobieranie temperatury z darmowego API **Open-Meteo** i zestawianie jej ze zużyciem opału na wykresach (Chart.js).
 - **Dziennik nastaw sterownika:** Baza sprawdzonych parametrów podawania, nadmuchu i temperatury kotła.
@@ -34,3 +34,10 @@ Testy logiki: `node --test tests/*.test.mjs`.
 Na GitHub Pages otwórz **Dzisiaj → Pomiary z Gniazdka → Połącz z Gniazdkiem**. W oknie prywatnego Gniazdka zatwierdź dostęp do odczytów. W tej przeglądarce Kotłownia będzie potem samodzielnie pobierać ostatnie trzy dni. Dostęp jest tylko do wybranych zapisanych pomiarów, nie do sterowania, hasła panelu ani kluczy Tuya. Uprawnienie można odwołać przyciskiem **Rozłącz** lub w Gniazdku przez **Zarządzaj dostępem**; wygasa po 180 dniach. Stare pomiary można nadal wczytać ręcznie z CSV.
 
 Nowa funkcja wymaga wdrożenia zgodnej wersji Mojego gniazdka na Cloudflare. Stare odczyty lokalne pozostają dostępne przy przerwie.
+
+
+### Dosypki i zapas w zasobniku
+
+W sekcji **Pulpit i Zasyp → Załaduj podajnik** wybierz **Dosypka**, gdy w zasobniku został opał. Podgląd dodaje nowe worki do zapasu (np. 13 + 25 = 38 kg). Magazyn worków zmniejsza się tylko o faktycznie dodany opał, a cykl nie zaczyna się od nowa. Alerty przeliczają się po dosypce. Wpisy są zachowywane w historii i kopii XLSX.
+
+Po połączeniu z Gniazdkiem Kotłownia sprawdza energię od bieżącego zasypu z zapisanych stanów licznika. Gdy nie da się potwierdzić ciągłości, nie traktuje luki jako zera; osobno pokazuje szacunek i dostępne raporty. Opcjonalne przeliczanie zmierzonej energii na stan paliwa wymaga wpisania sprawdzonej kalibracji kg/kWh w ustawieniach; bez takiej kalibracji pozostaje prognoza historyczna. Alerty 10 i 5 kg nadal są prognozą, nie odczytem czujnika poziomu.

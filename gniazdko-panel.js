@@ -1,7 +1,8 @@
-import {CSV_LIMIT,FEEDER_KG_PER_MIN,hopperEstimate,loadGniazdkoRows,mergeRows,parseGniazdkoCsv,todayReading,warsawDay} from './gniazdko-import.js?v=feeder-meter-4';
+import {CSV_LIMIT,FEEDER_KG_PER_MIN,hopperEstimate,loadGniazdkoRows,mergeRows,parseGniazdkoCsv,todayReading,warsawDay} from './gniazdko-import.js?v=dosypki-1';
 import {mountAB} from './kotlownia-ab.js';
-import {mountGniazdkoSync} from './gniazdko-sync.js?v=stock-alerts-1';
-import {mountStockAlerts} from './stock-alerts.js?v=stock-alerts-1';
+import {energyRequest,energyReserve,summarizeEnergy} from './feeder-energy.js?v=dosypki-1';
+import {validGrant,mountGniazdkoSync} from './gniazdko-sync.js?v=stock-alerts-1';
+import {mountStockAlerts} from './stock-alerts.js?v=dosypki-1';
 
 const byId=id=>document.getElementById(id);
 const fmt=new Intl.NumberFormat('pl-PL',{maximumFractionDigits:1});
@@ -11,14 +12,67 @@ const dataKey='kotlownia.gniazdko.v1';
 const ab=mountAB(byId('kotlowniaAB'),{getRows:()=>rows});
 const defaultText=byId('kpiFeederDetails').textContent;
 const legacyValue=byId('kpiFeederBurn').textContent;
+const grantKey='kotlownia.gniazdko.sync.v1';
+let energy=null, pending=null, attempted=null, energyNote='';
+const dayTime=time=>new Intl.DateTimeFormat('pl-PL',{timeZone:'Europe/Warsaw',hour:'2-digit',minute:'2-digit',day:'2-digit',month:'2-digit'}).format(time);
+window.currentEnergyReserve=metrics=>energyReserve(metrics,energy);
+async function refreshEnergy(metrics=window.getCalculatedMetrics(),force=false){
+  if(location.origin!=='https://tarasiuk41-spec.github.io')return;
+  let grant;
+  try {grant=JSON.parse(localStorage.getItem(grantKey)||'null')}catch{}
+  const cycle=metrics?.ongoingCycle;
+  const request=cycle?.id!==204?energyRequest(new Date(cycle?.date??'').getTime()):null;
+  if(!validGrant(grant)||!request){
+    energy=null;energyNote='';pending=null;attempted=null;
+    return;
+  }
+  const key=request.startAt+':'+request.to;
+  if(pending?.key===key&&pending?.grant===grant.token)return;
+  if(!force&&attempted?.key===key&&attempted?.grant===grant.token&&Date.now()-attempted.at<5*60000)return;
+  attempted={key,grant:grant.token,at:Date.now()};
+  const operation={key,grant:grant.token};
+  pending=operation;
+  try{
+    const response=await fetch(request.url,{method:'GET',credentials:'omit',
+      headers:{Authorization:'Bearer '+grant.token},cache:'no-store',signal:AbortSignal.timeout(21000)});
+    if(!response.ok)throw Error('unavailable');
+    const result=summarizeEnergy(await response.json(),request);
+    if(pending!==operation)return;
+    energy=result;
+    energyNote=result?'':'Nie można potwierdzić ciągłości licznika.';
+  }catch{
+    if(pending!==operation)return;
+    energy=null;energyNote='Historia energii chwilowo niedostępna.';
+  }finally{
+    if(pending===operation){
+      pending=null;
+      redraw();
+      window.updateFeedPreview?.();
+      window.dispatchEvent(new Event('kotlownia:energy'));
+    }
+  }
+}
 function renderToday(metrics){
   const now=Date.now();
   byId('todayDate').textContent=new Intl.DateTimeFormat('pl-PL',{timeZone:'Europe/Warsaw',day:'numeric',month:'long'}).format(now);
   const reading=todayReading(rows,now);
-  const stock=hopperEstimate(metrics);
+  const currentEnergy=energy?.startAt===new Date(metrics?.ongoingCycle?.date??'').getTime()?energy:null;
+  const measured=energyReserve(metrics,currentEnergy,now);
+  const stock=measured??hopperEstimate(metrics);
+  const sources=currentEnergy?.sources||[];
+  const source=sources.some(s=>s.includes('tuya'))?(sources.length>1||sources.includes('lan+tuya')?'LAN i Tuya':'Tuya'):'LAN';
+  const fromMeter=currentEnergy?.kwh!=null
+    ? 'Energia od zasypu: '+meterFmt.format(currentEnergy.kwh)+' kWh ('+source+', odczyt do '+dayTime(currentEnergy.lastAt)+').' : '';
+  byId('hopperSource').textContent=measured
+    ? 'Zapas przeliczony według kalibracji kg/kWh. '+fromMeter
+    : 'Zapas to szacunek z historii zasypów. '+(currentEnergy?.missing
+      ? (currentEnergy.reportedKwh==null?'Brakuje pełnych odczytów energii.'
+        :'Energia według dostępnych raportów LAN i Tuya: '+meterFmt.format(currentEnergy.reportedKwh)+' kWh. Kompletność niepotwierdzona.')
+      :fromMeter?fromMeter+(metrics?.energyKgPerKwh?'':' Do przeliczenia na kg potrzebna jest kalibracja kg/kWh.')
+      :energyNote);
   byId('todayHopper').textContent=stock?fmt.format(stock.kg)+' kg':'—';
-  byId('todayHopperDays').textContent=stock?fmt.format(stock.days)+' dni':'—';
-  byId('todayHopperDays').title=stock?'Obliczone z ostatniego zasypu oraz średniej z zamkniętych cykli.':'Do prognozy potrzebny jest rzeczywisty zasyp i wcześniejszy zamknięty cykl.';
+  byId('todayHopperDays').textContent=stock?.days!=null?fmt.format(stock.days)+' dni':'—';
+  byId('todayHopperDays').title=stock?'Liczba dni jest prognozą według średniej z zamkniętych cykli.':'Do prognozy potrzebny jest rzeczywisty zasyp i wcześniejszy zamknięty cykl.';
   if(!reading){
     byId('kpiFeederBurn').textContent=legacyValue;
     byId('kpiFeederDetails').textContent=defaultText;
@@ -52,7 +106,7 @@ function applyIncoming(incoming){
 }
 mountGniazdkoSync({connect:byId('gnSyncConnect'),refresh:byId('gnSyncRefresh'),
   disconnect:byId('gnSyncDisconnect'),status:byId('gnSyncStatus'),manage:byId('gnSyncManage'),onRows:applyIncoming});
-mountStockAlerts(byId('stockAlerts'),()=>window.getCalculatedMetrics());
+mountStockAlerts(byId('stockAlerts'),()=>{const m=window.getCalculatedMetrics();return {...m,energyReserve:window.currentEnergyReserve(m)};});
 
 byId('pasteFeederReading').onclick=()=>{
   byId('gniazdoImport').open=true;
@@ -71,7 +125,11 @@ byId('gniazdoImportForm').addEventListener('submit',async e=>{
   }catch(error){status.textContent=error.message||'Nie udało się wczytać pliku.';}
   finally{button.disabled=false;}
 });
-window.addEventListener('kotlownia:metrics',event=>renderToday(event.detail));
+window.addEventListener('kotlownia:metrics',event=>{renderToday(event.detail);refreshEnergy(event.detail);});
+window.addEventListener('kotlownia:grant',()=>{refreshEnergy(undefined,true);redraw();});
+window.addEventListener('online',()=>refreshEnergy(undefined,true));
+byId('gnSyncRefresh').addEventListener('click',()=>refreshEnergy(undefined,true));
+setInterval(()=>{if(!document.hidden)refreshEnergy()},5*60000);
 window.addEventListener('storage',event=>{
   if(event.key!==dataKey)return;
   rows=loadGniazdkoRows(localStorage);
@@ -79,3 +137,5 @@ window.addEventListener('storage',event=>{
   ab.render();
 });
 redraw();
+
+refreshEnergy();

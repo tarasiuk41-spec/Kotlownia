@@ -6,13 +6,17 @@ const dayMs=86400000;
 export function kotlowniaAlertPlan(metrics,now=Date.now()){
   const current=metrics?.ongoingCycle,rate=metrics?.avgDailyKg;
   const past=metrics?.closedCycles?.slice(-5);
-  const cycle=String(current?.id??'');
-  const filled=new Date(current?.date??'').getTime();
-  if(!/^\d{1,17}$/.test(cycle)||demoIds.has(Number(cycle))||
+  const estimate=metrics?.stockEstimate;
+  const cycle=String(estimate?.anchorId??current?.id??'');
+  const filled=estimate?.anchorAt??new Date(current?.date??'').getTime();
+  const anchorKg=estimate?.anchorKg??current?.weightKg;
+  if(!/^\d{1,17}$/.test(cycle)||demoIds.has(Number(cycle))||demoIds.has(Number(current?.id))||
       !Number.isSafeInteger(filled)||filled>now+60000||filled<now-366*dayMs||
       !past?.length||past.some(entry=>demoIds.has(Number(entry.id)))||
-      !Number.isFinite(rate)||rate<=0||!Number.isFinite(current.weightKg)||current.weightKg<=0)return null;
-  const due=threshold=>filled+Math.ceil(Math.max(0,current.weightKg-threshold)/rate*dayMs);
+      !Number.isFinite(rate)||rate<=0||!Number.isFinite(anchorKg)||anchorKg<=0)return null;
+  const measured=metrics?.energyReserve;
+  const usable=Number.isFinite(measured?.kg)&&Number.isSafeInteger(measured?.asOf)&&measured.asOf>=filled&&measured.asOf<=now+60000;
+  const due=threshold=>(usable?measured.asOf:filled)+Math.ceil(Math.max(0,(usable?measured.kg:anchorKg)-threshold)/rate*dayMs);
   const due10=due(10),due5=due(5);
   return Number.isSafeInteger(due5)&&due5<=filled+366*dayMs?{cycle,filled,due10,due5}:null;
 }
@@ -73,7 +77,7 @@ export function mountStockAlerts(section,getMetrics){
       const subscription=await existing();
       if(!subscription)throw new Error('Zezwól na powiadomienia i włącz alerty ponownie.');
       await request('save',{plan,subscription});
-      status.textContent='Alerty zapisane na serwerze. Dostaniesz je także po zamknięciu Kotłowni.';
+      status.textContent='Alerty prognozowane według ostatniego zapasu. Działają także po zamknięciu Kotłowni.';
     }
     lastSaved=stamp;
   }
@@ -148,6 +152,7 @@ export function mountStockAlerts(section,getMetrics){
     },500);
   }
   window.addEventListener('kotlownia:metrics',queue);
+  window.addEventListener('kotlownia:energy',queue);
   window.addEventListener('kotlownia:grant',inspect);
   window.addEventListener('storage',event=>{if(event.key===linkKey)inspect();else if(event.key?.startsWith('kotlownia_app_'))queue();});
   window.addEventListener('online',inspect);

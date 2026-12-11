@@ -13,6 +13,7 @@
   <link rel="apple-touch-icon" href="./lew-192.png" />
 
   <!-- Chart.js & SheetJS CDN -->
+  <script src="./hopper-ledger.js?v=dosypki-1"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js" integrity="sha384-JUh163oCRItcbPme8pYnROHQMC6fNKTBWtRG3I3I0erJkzNgL7uxKlNwcrcFKeqF" crossorigin="anonymous"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" integrity="sha384-vtjasyidUo0kW94K5MXDXntzOJpQgBKXmE7e2Ga4LG0skTTLeBi97eFAXsqewJjw" crossorigin="anonymous"></script>
 
@@ -1043,6 +1044,7 @@
         <div><dt>W zasobniku · szacunek</dt><dd id="todayHopper">—</dd></div>
         <div><dt>Zasobnik wystarczy na</dt><dd id="todayHopperDays">—</dd></div>
       </dl>
+      <p class="kpi-sub" id="hopperSource" role="status">Zapas to szacunek z historii zasypów.</p>
       <p class="kpi-sub" id="kpiFeederDetails" role="status">Brak dzisiejszego odczytu podajnika z Gniazdka.</p>
       <section id="stockAlerts" aria-label="Alerty o zapasie ekogroszku">
         <div class="sync-actions">
@@ -1105,12 +1107,19 @@
     <div class="two-col">
       <!-- Formularz zasypu -->
       <div class="card">
-        <h2 style="margin-bottom:4px;">🪣 Załaduj podajnik (Zasyp do pełna)</h2>
+        <h2 style="margin-bottom:4px;">🪣 Załaduj podajnik</h2>
         <p id="fullStockPriceInfo" style="font-size:0.86rem; color:var(--green); font-weight:600; margin-bottom:10px;">
           Pełny magazyn (cena wyjściowa): 0,00 zł (0 worków / 0 kg)
         </p>
 
         <form id="feedForm">
+          <div class="form-group">
+            <label for="feedKind">Rodzaj wpisu</label>
+            <select id="feedKind">
+              <option value="full">Nowy zasyp (od pustego zasobnika)</option>
+              <option value="topup">Dosypka (dodaj do obecnego zapasu)</option>
+            </select>
+          </div>
           <div class="form-grid">
             <div class="form-group">
               <label for="feedBags">Liczba worków (np. 2 lub 1.5)</label>
@@ -1132,7 +1141,7 @@
 
           <div style="margin-top:14px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
             <span id="feedPreview" style="font-size:0.9rem; color:var(--text-muted);">Zasyp: 50 kg (75,00 zł)</span>
-            <button type="submit" class="btn">🔥 Zatwierdź zasyp podajnika</button>
+            <button type="submit" class="btn" id="feedSubmit">🔥 Zatwierdź zasyp podajnika</button>
           </div>
         </form>
       </div>
@@ -1380,6 +1389,10 @@
             <div class="form-group">
               <label for="setBagWeight">Waga 1 worka (kg)</label>
               <input type="number" id="setBagWeight" step="0.5" min="1" required />
+            </div>
+            <div class="form-group">
+              <label for="setEnergyKgPerKwh">Kalibracja podajnika (kg/kWh, opcjonalna)</label>
+              <input type="number" id="setEnergyKgPerKwh" step="0.01" min="0.01" max="1000" placeholder="Zostaw puste bez pomiaru" />
             </div>
             <div class="form-group">
               <label for="setPriceTon">Cena za 1 tonę (PLN)</label>
@@ -1806,12 +1819,13 @@
     const calorific = Number(state.settings.calorificMJ) || 26;
     const eff = (Number(state.settings.efficiencyPct) || 85) / 100;
 
-    const sortedFeeds = [...state.feeds].sort((a, b) => new Date(a.date) - new Date(b.date));
+    const nowMs = Date.now();
+    const {rows: sortedFeeds, cycles: grouped} = KotlowniaLedger.group(state.feeds, nowMs);
 
     const cycles = [];
-    for (let i = 0; i < sortedFeeds.length; i++) {
-      const curr = sortedFeeds[i];
-      const next = sortedFeeds[i + 1] || null;
+    for (let i = 0; i < grouped.length; i++) {
+      const curr = grouped[i];
+      const next = grouped[i + 1] || null;
       const weightKg = curr.bags * bw;
       const costPln = weightKg * pricePerKg;
 
@@ -1842,7 +1856,6 @@
           weatherStats: trackedW
         });
       } else {
-        const nowMs = Date.now();
         const t1 = new Date(curr.date).getTime();
         const elapsedDays = Math.max((nowMs - t1) / (1000 * 60 * 60 * 24), 0);
         const trackedW = getPeriodWeatherStats(curr.date, new Date().toISOString());
@@ -1879,10 +1892,8 @@
     const costPerKwh = kwhPerKg > 0 ? pricePerKg / kwhPerKg : 0;
 
     const ongoingCycle = cycles.find(c => c.status === 'ongoing') || null;
-    let remainingInHopperKg = 0;
-    if (ongoingCycle && avgDailyKg > 0) {
-      remainingInHopperKg = Math.max(0, ongoingCycle.weightKg - ongoingCycle.durationDays * avgDailyKg);
-    }
+    const stockEstimate = KotlowniaLedger.estimate(ongoingCycle,bw,avgDailyKg,nowMs);
+    const remainingInHopperKg = stockEstimate?.kg ?? 0;
     const totalAvailableKg = stockKg + remainingInHopperKg;
     const forecastDays = avgDailyKg > 0 ? totalAvailableKg / avgDailyKg : null;
 
@@ -1916,6 +1927,7 @@
 
     return {
       bw,
+      energyKgPerKwh:Number(state.settings.energyKgPerKwh)||null,
       pricePerKg,
       totalDeliveredBags,
       totalDeliveredKg,
@@ -1923,6 +1935,7 @@
       cycles,
       closedCycles,
       ongoingCycle,
+      stockEstimate,
       stockBags,
       stockKg,
       stockPln,
@@ -2054,9 +2067,8 @@
       d30Items.push(`W rozliczonych dniach z ostatniego miesiąca (${activeDays.length} dni) spaliłeś łącznie ${sum30.toFixed(1)} kg opału za ${formatPln(sum30 * m.pricePerKg)} (średnio ${avg30.toFixed(2)} kg/dobę).`);
 
       if (m.ongoingCycle) {
-        const estUsedSoFar = m.ongoingCycle.durationDays * m.avgDailyKg;
-        const estLeftPct = Math.max(0, Math.min(100, ((m.ongoingCycle.weightKg - estUsedSoFar) / m.ongoingCycle.weightKg) * 100));
-        d30Items.push(`Szacowany poziom w zasobniku (bieżący zasyp ${m.ongoingCycle.weightKg.toFixed(0)} kg trwa ${m.ongoingCycle.durationDays.toFixed(1)} dni): pozostało ok. ${estLeftPct.toFixed(0)}% wsypanego opału.`);
+        const estLeftPct = m.stockEstimate ? Math.min(100,m.stockEstimate.kg / m.ongoingCycle.weightKg * 100) : null;
+        if(estLeftPct!==null) d30Items.push(`Szacowany poziom w zasobniku (bieżący zasyp ${m.ongoingCycle.weightKg.toFixed(0)} kg trwa ${m.ongoingCycle.durationDays.toFixed(1)} dni): pozostało ok. ${estLeftPct.toFixed(0)}% wsypanego opału.`);
       }
     }
     d30El.innerHTML = d30Items.map(txt => `<li>${txt}</li>`).join('');
@@ -2071,7 +2083,7 @@
     const m = getCalculatedMetrics();
     window.dispatchEvent(new CustomEvent("kotlownia:metrics", {detail:m}));
 
-    updateFeedPreview();
+    updateFeedPreview(m);
 
     const fullPriceEl = document.getElementById('fullStockPriceInfo');
     if (fullPriceEl) {
@@ -2089,7 +2101,7 @@
     const curWeatherEl = document.getElementById('kpiCurrentWeatherSub');
     if (m.ongoingCycle) {
       document.getElementById('kpiCurrentCycle').textContent = `${m.ongoingCycle.weightKg.toFixed(0)} kg (${m.ongoingCycle.bags} w.)`;
-      document.getElementById('kpiCurrentCycleSub').textContent = `Trwa od ${m.ongoingCycle.durationDays.toFixed(1)} dni (${formatDateTime(m.ongoingCycle.date)})`;
+      document.getElementById('kpiCurrentCycleSub').textContent = `Trwa od ${m.ongoingCycle.durationDays.toFixed(1)} dni (${formatDateTime(m.ongoingCycle.date)})` + (m.ongoingCycle.topups.length ? ` · Dosypki: ${m.ongoingCycle.topups.length}` : '');
       if (m.ongoingCycle.weatherStats) {
         const ws = m.ongoingCycle.weatherStats;
         curWeatherEl.textContent = `🌦️ Śr. temp. od zasypu: ${ws.avg.toFixed(1)} °C (min ${ws.min ?? '—'}° / max ${ws.max ?? '—'}°)`;
@@ -2113,16 +2125,19 @@
     document.getElementById('statYearPln').textContent = formatPln(m.yearPln);
 
     // Tabele zasypów
-    const reversedCycles = [...m.cycles].reverse();
+    const topupRows = state.feeds.filter(f => f.kind === 'topup').map(f => ({
+      ...f,status:'topup',weightKg:Number(f.bags)*m.bw,costPln:Number(f.bags)*m.bw*m.pricePerKg,avgTemp:null
+    }));
+    const reversedCycles = [...m.cycles,...topupRows].sort((a,b)=>new Date(b.date)-new Date(a.date));
     const recentHtml = reversedCycles.slice(0, 8).map(c => `
       <tr>
         <td data-label="Data i godzina">${formatDateTime(c.date)}</td>
-        <td data-label="Wsypano"><strong>${c.bags} w.</strong> (${c.weightKg.toFixed(0)} kg)</td>
-        <td data-label="Wartość">${formatPln(c.costPln)}</td>
-        <td data-label="Czas trwania">${c.status === 'ongoing'
+        <td data-label="Wsypano"><strong>${c.initialBags ?? c.bags} w.</strong> (${((c.initialBags ?? c.bags)*m.bw).toFixed(0)} kg)</td>
+        <td data-label="Wartość">${formatPln((c.initialBags??c.bags)*m.bw*m.pricePerKg)}</td>
+        <td data-label="Czas trwania">${c.status === 'topup' ? '<span class="badge">Dosypka</span>' : c.status === 'ongoing'
           ? `<span class="badge badge-ongoing">⏳ Trwa (${c.durationDays.toFixed(1)} d)</span>`
           : `<span class="badge badge-done">${c.durationDays.toFixed(1)} dni</span>`}</td>
-        <td data-label="Spalanie dobowe">${c.status === 'ongoing' ? '<em>trwa...</em>' : `<strong>${c.dailyKg.toFixed(2)} kg/d</strong>`}</td>
+        <td data-label="Spalanie dobowe">${c.status === 'topup' ? '—' : c.status === 'ongoing' ? '<em>trwa...</em>' : `<strong>${c.dailyKg.toFixed(2)} kg/d</strong>`}</td>
         <td data-label="Śr. temperatura">${c.avgTemp !== null ? `<strong>${c.avgTemp.toFixed(1)} °C</strong>${c.weatherStats ? ' 🌦️' : ''}` : '—'}</td>
         <td data-label="Uwagi"><span>${c.note || '—'}</span></td>
       </tr>
@@ -2132,13 +2147,13 @@
     const fullHtml = reversedCycles.map(c => `
       <tr>
         <td data-label="Data i godzina">${formatDateTime(c.date)}</td>
-        <td data-label="Worki">${c.bags} w.</td>
-        <td data-label="Waga">${c.weightKg.toFixed(0)} kg</td>
-        <td data-label="Koszt">${formatPln(c.costPln)}</td>
-        <td data-label="Okres">${c.status === 'ongoing'
+        <td data-label="Worki">${c.initialBags ?? c.bags} w.</td>
+        <td data-label="Waga">${((c.initialBags ?? c.bags)*m.bw).toFixed(0)} kg</td>
+        <td data-label="Koszt">${formatPln((c.initialBags??c.bags)*m.bw*m.pricePerKg)}</td>
+        <td data-label="Okres">${c.status === 'topup' ? '<span class="badge">Dosypka</span>' : c.status === 'ongoing'
           ? `<span class="badge badge-ongoing">⏳ Trwa (${c.durationDays.toFixed(1)} d)</span>`
           : `${c.durationDays.toFixed(2)} dni`}</td>
-        <td data-label="Spalanie">${c.status === 'ongoing' ? '—' : `<strong>${c.dailyKg.toFixed(2)} kg/d</strong>`}</td>
+        <td data-label="Spalanie">${c.status !== 'closed' ? '—' : `<strong>${c.dailyKg.toFixed(2)} kg/d</strong>`}</td>
         <td data-label="Temperatura">${c.avgTemp !== null ? `<strong>${c.avgTemp.toFixed(1)} °C</strong>${c.weatherStats ? ' 🌦️' : ''}` : '—'}</td>
         <td data-label="Notatka"><span>${c.note || '—'}</span></td>
         <td data-label="Akcje" style="white-space:nowrap; gap:6px;">
@@ -2184,6 +2199,7 @@
 
     // Ustawienia
     document.getElementById('setBagWeight').value = state.settings.bagWeight;
+    document.getElementById('setEnergyKgPerKwh').value = state.settings.energyKgPerKwh ?? '';
     const currentTheme = localStorage.getItem(THEME_KEY) || 'classic';
     const themeSel = document.getElementById('setAppThemeSelect');
     if (themeSel) themeSel.value = currentTheme;
@@ -2198,14 +2214,30 @@
     generateAIInsights(m);
   }
 
-  function updateFeedPreview() {
+  function updateFeedPreview(metrics) {
     const bags = Number(document.getElementById('feedBags').value) || 0;
     const bw = Number(state.settings.bagWeight) || 25;
     const pricePerKg = (Number(state.settings.pricePerTon) || 0) / 1000;
     const kg = bags * bw;
-    document.getElementById('feedPreview').textContent = `Zasyp: ${kg.toFixed(1)} kg (${formatPln(kg * pricePerKg)})`;
+    const select=document.getElementById('feedKind');
+    const topup = select.value==='topup';
+    const preview = document.getElementById('feedPreview');
+    const fmt = n => new Intl.NumberFormat('pl-PL',{maximumFractionDigits:1}).format(n);
+    document.getElementById('feedSubmit').textContent = topup ? '➕ Zapisz dosypkę' : '🔥 Zatwierdź zasyp podajnika';
+    if (!topup) {
+      preview.textContent = `Zasyp: ${fmt(kg)} kg (${formatPln(kg * pricePerKg)})`;
+      return;
+    }
+    const m = metrics?.cycles ? metrics : getCalculatedMetrics();
+    const at = new Date(document.getElementById('feedDate').value).getTime();
+    const cycle = [...m.cycles].reverse().find(c=>new Date(c.date).getTime()<=at);
+    const stock = (cycle===m.ongoingCycle && Math.abs(Date.now()-at)<120000 ? window.currentEnergyReserve?.(m) : null)
+      ?? KotlowniaLedger.estimate(cycle,bw,m.avgDailyKg,at);
+    preview.textContent = stock ? `Szacunek: ${fmt(stock.kg)} kg + ${fmt(kg)} kg = ${fmt(stock.kg+kg)} kg`
+      : `Dosypka: +${fmt(kg)} kg. Brak podstaw do wyliczenia całego zapasu.`;
   }
-  document.getElementById('feedBags').addEventListener('input', updateFeedPreview);
+  for(const id of ['feedBags','feedDate']) document.getElementById(id).addEventListener('input',updateFeedPreview);
+  document.getElementById('feedKind').addEventListener('change',updateFeedPreview);
 
 
   // ==========================================
@@ -2218,7 +2250,7 @@
     if (type === 'feed') {
       const item = state.feeds.find(f => f.id === id);
       if (!item) return;
-      document.getElementById('editModalTitle').textContent = '✏️ Edytuj wpis zasypu';
+      document.getElementById('editModalTitle').textContent = item.kind==='topup' ? '✏️ Edytuj dosypkę' : '✏️ Edytuj wpis zasypu';
       document.getElementById('editDateTimeGroup').style.display = 'flex';
       document.getElementById('editDateOnlyGroup').style.display = 'none';
       document.getElementById('editTempGroup').style.display = 'flex';
@@ -2297,12 +2329,18 @@
     const tempVal = document.getElementById('feedTemp').value;
     const note = document.getElementById('feedNote').value.trim();
 
-    if (!bags || bags <= 0 || !date) return;
+    const at=new Date(date).getTime();
+    const kind=document.getElementById('feedKind').value==='topup'?'topup':'full';
+    if (!Number.isFinite(bags) || bags <= 0 || !Number.isFinite(at)) return;
+    if (at>Date.now()+60000) return showToast('Data zasypu nie może być w przyszłości.',true);
+    if (kind==='topup' && !state.feeds.some(f=>f.kind!=='topup' && new Date(f.date).getTime()<=at))
+      return showToast('Do dosypki potrzebny jest wcześniejszy zapis zasypu.',true);
 
     state.feeds.push({
       id: Date.now(),
       bags,
       date,
+      kind,
       temp: tempVal !== '' ? Number(tempVal) : null,
       note
     });
@@ -2311,8 +2349,10 @@
     syncHistoricalWeatherForCycles(false);
 
     document.getElementById('feedNote').value = '';
+    if(kind==='topup') document.getElementById('feedBags').value='';
     setDefaultFormDates();
-    showToast(`Zapisano zasyp: ${bags} worków!`);
+    updateFeedPreview();
+    showToast(kind==='topup' ? `Zapisano dosypkę: +${bags} w.` : `Zapisano zasyp: ${bags} w.`);
   });
 
   document.getElementById('deliveryForm').addEventListener('submit', e => {
@@ -2358,6 +2398,7 @@
     e.preventDefault();
     state.settings = {
       bagWeight: Number(document.getElementById('setBagWeight').value) || 25,
+      energyKgPerKwh:Number(document.getElementById('setEnergyKgPerKwh').value)||null,
       pricePerTon: Number(document.getElementById('setPriceTon').value) || 1500,
       calorificMJ: Number(document.getElementById('setCalorific').value) || 26,
       efficiencyPct: Number(document.getElementById('setEfficiency').value) || 85,
@@ -2592,19 +2633,19 @@
     const wb = XLSX.utils.book_new();
     const m = getCalculatedMetrics();
 
-    const feedsSheetData = m.cycles.map(c => ({
-      ID: c.id,
-      Data_Godzina: c.date,
-      Worki: c.bags,
-      Waga_kg: c.weightKg,
-      Koszt_PLN: Number(c.costPln.toFixed(2)),
-      Status: c.status === 'ongoing' ? 'Trwa' : 'Rozliczony',
-      Czas_trwania_dni: Number(c.durationDays.toFixed(2)),
-      Spalanie_dobowe_kg: c.dailyKg ? Number(c.dailyKg.toFixed(2)) : '',
-      Temperatura_C: c.avgTemp ?? '',
-      Ocena_popiolu: c.ash || '',
-      Notatka: c.note || ''
-    }));
+    const feedsSheetData = state.feeds.map(f => {
+      const c=m.cycles.find(c=>c.id===f.id);
+      const kg=Number(f.bags)*m.bw;
+      return {
+        ID:f.id, Data_Godzina:f.date, Worki:f.bags, Waga_kg:kg,
+        Koszt_PLN:Number((kg*m.pricePerKg).toFixed(2)),
+        Typ:f.kind==='topup'?'Dosypka':'Zasyp',
+        Status:f.kind==='topup'?'Dosypka':c?.status==='ongoing'?'Trwa':'Rozliczony',
+        Czas_trwania_dni:c?Number(c.durationDays.toFixed(2)):'',
+        Spalanie_dobowe_kg:c?.dailyKg?Number(c.dailyKg.toFixed(2)):'',
+        Temperatura_C:f.temp??'', Ocena_popiolu:f.ash||'', Notatka:f.note||''
+      };
+    });
 
     const delSheetData = state.deliveries.map(d => ({
       ID: d.id,
@@ -2723,6 +2764,7 @@
             id: r.ID || Date.now() + 100 + idx,
             date: r.Data_Godzina,
             bags: Number(r.Worki),
+            kind: r.Typ==='Dosypka'?'topup':'full',
             temp: r.Temperatura_C !== '' && r.Temperatura_C !== undefined ? Number(r.Temperatura_C) : null,
             ash: r.Ocena_popiolu || '',
             note: r.Notatka || ''
@@ -2904,7 +2946,7 @@
 
 })();
 </script>
-<script type="module" src="./gniazdko-panel.js?v=stock-alerts-1"></script>
+<script type="module" src="./gniazdko-panel.js?v=dosypki-1"></script>
 </body>
 </html>
 

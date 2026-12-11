@@ -106,7 +106,8 @@ export function todayReading(rows,now=Date.now()){
 
 export function hopperEstimate(metrics){
   const active=metrics?.ongoingCycle;
-  // The stock method uses the app's recorded closed fill cycles, not sampled partial-day totals.
+  if (active && active.id!==204 && Object.hasOwn(metrics,'stockEstimate')) return metrics.stockEstimate;
+  // Compatibility with previously exported metrics.
   if(!active||active.id===204||!Number.isFinite(metrics.avgDailyKg)||metrics.avgDailyKg<=0||
      !Number.isFinite(active.weightKg)||!Number.isFinite(active.durationDays))return null;
   const kg=Math.max(0,active.weightKg-active.durationDays*metrics.avgDailyKg);
