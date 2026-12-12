@@ -16,6 +16,57 @@ const grantKey='kotlownia.gniazdko.sync.v1';
 let energy=null, pending=null, attempted=null, energyNote='';
 const dayTime=time=>new Intl.DateTimeFormat('pl-PL',{timeZone:'Europe/Warsaw',hour:'2-digit',minute:'2-digit',day:'2-digit',month:'2-digit'}).format(time);
 window.currentEnergyReserve=metrics=>energyReserve(metrics,energy);
+const correctionKey='kotlownia.hopper-correction.v1';
+const activeCycle=m=>m?.ongoingCycle && ![201,202,203,204].includes(Number(m.ongoingCycle.id)) ? m.ongoingCycle : null;
+const cycleKey=m=>{const c=activeCycle(m);return c?String(c.id)+'/'+c.date:null;};
+function readCorrection(){
+  try{return JSON.parse(localStorage.getItem(correctionKey)||'null');}
+  catch{return null;}
+}
+function correctedStock(m, correction, at=Date.now()){
+  const c=activeCycle(m);
+  if(!correction||!Number.isFinite(correction.kg)||correction.kg<0||
+     !Number.isSafeInteger(correction.at)||correction.at>at||cycleKey(m)!==correction.cycle||
+     (c&&correction.at<new Date(c.date).getTime()))return null;
+  const rate=Number.isFinite(m?.avgDailyKg)&&m.avgDailyKg>0?m.avgDailyKg:0;
+  let kg=correction.kg, previous=correction.at;
+  const bagWeight=Number(m?.bw)>0?Number(m.bw):25;
+  const topups=(c?.topups||[]).map(r=>({at:new Date(r.date).getTime(),kg:Number(r.bags)*bagWeight}))
+    .filter(r=>r.at>correction.at&&r.at<=at&&Number.isFinite(r.kg)&&r.kg>0).sort((a,b)=>a.at-b.at);
+  for(const entry of topups){
+    kg=Math.max(0,kg-rate*(entry.at-previous)/86400000)+entry.kg;
+    previous=entry.at;
+  }
+  kg=Math.max(0,kg-rate*(at-previous)/86400000);
+  return {kg,days:rate?kg/rate:null,asOf:correction.at};
+}
+window.currentHopperCorrection=(metrics,at)=>correctedStock(metrics,readCorrection(),at);
+const correctionStatus=byId('hopperCorrectionStatus');
+byId('hopperCorrectionForm').addEventListener('submit',e=>{
+  e.preventDefault();
+  const field=byId('hopperCorrectionKg'), raw=field.value.trim(), value=Number(raw.replace(',','.'));
+  const time=byId('hopperCorrectionDate').value, now=Date.now(), at=time?new Date(time).getTime():now;
+  const metrics=window.getCalculatedMetrics(), cycle=activeCycle(metrics);
+  if(!/^\d+(?:[.,]\d)?$/.test(raw)||!Number.isFinite(value)||value<0){
+    correctionStatus.textContent='Wpisz nieujemną liczbę, np. 29 lub 28,5.'; return;
+  }
+  if(!Number.isSafeInteger(at)||at>now||(cycle&&at<new Date(cycle.date).getTime())){
+    correctionStatus.textContent='Podaj godzinę pomiaru z bieżącego cyklu, nie z przyszłości.'; return;
+  }
+  try{localStorage.setItem(correctionKey,JSON.stringify({kg:value,at,cycle:cycleKey(metrics)}));}
+  catch{correctionStatus.textContent='Nie udało się zapisać korekty w tej przeglądarce.';return;}
+  e.target.reset();
+  correctionStatus.textContent='Zapisano punkt startowy: '+fmt.format(value)+' kg.';
+  redraw();
+  window.updateFeedPreview?.();
+});
+byId('hopperCorrectionClear').addEventListener('click',()=>{
+  try{localStorage.removeItem(correctionKey);}
+  catch{correctionStatus.textContent='Nie udało się usunąć korekty.';return;}
+  correctionStatus.textContent='Usunięto ręczną korektę.';
+  redraw();
+  window.updateFeedPreview?.();
+});
 async function refreshEnergy(metrics=window.getCalculatedMetrics(),force=false){
   if(location.origin!=='https://tarasiuk41-spec.github.io')return;
   let grant;
@@ -58,12 +109,18 @@ function renderToday(metrics){
   const reading=todayReading(rows,now);
   const currentEnergy=energy?.startAt===new Date(metrics?.ongoingCycle?.date??'').getTime()?energy:null;
   const measured=energyReserve(metrics,currentEnergy,now);
-  const stock=measured??hopperEstimate(metrics);
+  const correction=readCorrection();
+  const manual=correctedStock(metrics,correction,now);
+  const stock=manual??measured??hopperEstimate(metrics);
+  byId('hopperCorrectionClear').hidden=!correction;
   const sources=currentEnergy?.sources||[];
   const source=sources.some(s=>s.includes('tuya'))?(sources.length>1||sources.includes('lan+tuya')?'LAN i Tuya':'Tuya'):'LAN';
   const fromMeter=currentEnergy?.kwh!=null
     ? 'Energia od zasypu: '+meterFmt.format(currentEnergy.kwh)+' kWh ('+source+', odczyt do '+dayTime(currentEnergy.lastAt)+').' : '';
-  byId('hopperSource').textContent=measured
+  byId('hopperSource').textContent=manual
+    ? 'Korekta ręczna: ok. '+fmt.format(correction.kg)+' kg ('+dayTime(correction.at)+'). '+
+      (manual.days!=null?'Bieżący szacunek uwzględnia późniejsze dosypki i średnie spalanie.':'Brak średniego spalania do odjęcia zużycia po korekcie.')
+    : measured
     ? 'Zapas przeliczony według kalibracji kg/kWh. '+fromMeter
     : 'Zapas to szacunek z historii zasypów. '+(currentEnergy?.missing
       ? (currentEnergy.reportedKwh==null?'Brakuje pełnych odczytów energii.'
@@ -131,6 +188,7 @@ window.addEventListener('online',()=>refreshEnergy(undefined,true));
 byId('gnSyncRefresh').addEventListener('click',()=>refreshEnergy(undefined,true));
 setInterval(()=>{if(!document.hidden)refreshEnergy()},5*60000);
 window.addEventListener('storage',event=>{
+  if(event.key===correctionKey){redraw();window.updateFeedPreview?.();return;}
   if(event.key!==dataKey)return;
   rows=loadGniazdkoRows(localStorage);
   redraw();
