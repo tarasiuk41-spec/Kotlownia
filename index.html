@@ -1045,6 +1045,25 @@
         <div><dt>Zasobnik wystarczy na</dt><dd id="todayHopperDays">—</dd></div>
       </dl>
       <p class="kpi-sub" id="hopperSource" role="status">Zapas to szacunek z historii zasypów.</p>
+      <details id="hopperCorrection">
+        <summary>Skoryguj stan zasobnika</summary>
+        <form id="hopperCorrectionForm" class="form-grid" style="margin-top:8px">
+          <div class="form-group">
+            <label for="hopperCorrectionKg">Ile zostało (kg)?</label>
+            <input id="hopperCorrectionKg" inputmode="decimal" type="text" required autocomplete="off">
+          </div>
+          <div class="form-group">
+            <label for="hopperCorrectionDate">Data i godzina (puste = teraz)</label>
+            <input id="hopperCorrectionDate" type="datetime-local">
+          </div>
+          <div class="sync-actions">
+            <button type="submit" class="btn btn-sm">Zapisz stan</button>
+            <button type="button" class="btn btn-outline btn-sm" id="hopperCorrectionClear" hidden>Usuń korektę</button>
+          </div>
+        </form>
+        <p class="kpi-sub">Tylko w tej przeglądarce. Nie zmienia zasypów, magazynu ani ustawień alertów.</p>
+        <p class="kpi-sub" id="hopperCorrectionStatus" role="status"></p>
+      </details>
       <p class="kpi-sub" id="kpiFeederDetails" role="status">Brak dzisiejszego odczytu podajnika z Gniazdka.</p>
       <section id="stockAlerts" aria-label="Alerty o zapasie ekogroszku">
         <div class="sync-actions">
@@ -2231,7 +2250,8 @@
     const m = metrics?.cycles ? metrics : getCalculatedMetrics();
     const at = new Date(document.getElementById('feedDate').value).getTime();
     const cycle = [...m.cycles].reverse().find(c=>new Date(c.date).getTime()<=at);
-    const stock = (cycle===m.ongoingCycle && Math.abs(Date.now()-at)<120000 ? window.currentEnergyReserve?.(m) : null)
+    const stock = (cycle===m.ongoingCycle ? window.currentHopperCorrection?.(m,at) : null)
+      ?? (cycle===m.ongoingCycle && Math.abs(Date.now()-at)<120000 ? window.currentEnergyReserve?.(m) : null)
       ?? KotlowniaLedger.estimate(cycle,bw,m.avgDailyKg,at);
     preview.textContent = stock ? `Szacunek: ${fmt(stock.kg)} kg + ${fmt(kg)} kg = ${fmt(stock.kg+kg)} kg`
       : `Dosypka: +${fmt(kg)} kg. Brak podstaw do wyliczenia całego zapasu.`;
@@ -2946,7 +2966,7 @@
 
 })();
 </script>
-<script type="module" src="./gniazdko-panel.js?v=dosypki-1"></script>
+<script type="module" src="./gniazdko-panel.js?v=korekta-1"></script>
 </body>
 </html>
 
