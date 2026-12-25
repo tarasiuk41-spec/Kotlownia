@@ -103,6 +103,52 @@ async function refreshEnergy(metrics=window.getCalculatedMetrics(),force=false){
     }
   }
 }
+
+// Opt in only on the browser that owns the user's real Kotlownia data.
+// Publish the exact rounded amount shown in renderToday, never the demo data.
+const widgetHopperKey='kotlownia.widget-hopper.enabled.v1';
+const widgetHopperUrl='https://moje-gniazdko.tarasiuk41.workers.dev/api/kotlownia/widget-hopper';
+let widgetPending=false,widgetLastSent=null,widgetLastAt=0,widgetCurrent=null;
+const widgetHopperSource=byId('hopperSource');
+const widgetHopperToggle=document.createElement('button');
+widgetHopperToggle.type='button';widgetHopperToggle.className='btn btn-outline btn-sm';
+const widgetHopperStatus=document.createElement('p');widgetHopperStatus.className='kpi-sub';widgetHopperStatus.setAttribute('role','status');
+widgetHopperSource.after(widgetHopperToggle,widgetHopperStatus);
+function widgetHopperEnabled(){try{return localStorage.getItem(widgetHopperKey)==='1';}catch{return false;}}
+function widgetHopperRender(){
+  widgetHopperToggle.hidden=location.origin!=='https://tarasiuk41-spec.github.io';
+  widgetHopperToggle.textContent=widgetHopperEnabled()?'Wyłącz synchronizację widżetu':'Synchronizuj zasobnik z widżetem';
+}
+async function publishWidgetHopper(force=false){
+  if(location.origin!=='https://tarasiuk41-spec.github.io'||document.hidden||!widgetHopperEnabled()||widgetPending)return;
+  let grant;try{grant=JSON.parse(localStorage.getItem(grantKey)||'null');}catch{}
+  if(!validGrant(grant)){widgetHopperStatus.textContent='Najpierw połącz Kotłownię z Gniazdkiem w sekcji Pomiary z Gniazdka.';return;}
+  if(!widgetCurrent){widgetHopperStatus.textContent='Brak rzeczywistego stanu zasobnika do synchronizacji.';return;}
+  const snapshot={...widgetCurrent,at:Date.now()},stamp=JSON.stringify(widgetCurrent);
+  if(!force&&stamp===widgetLastSent&&Date.now()-widgetLastAt<300000)return;
+  widgetPending=true;let sent=false;
+  try{
+    const response=await fetch(widgetHopperUrl,{method:'POST',credentials:'omit',cache:'no-store',headers:{Authorization:'Bearer '+grant.token,'Content-Type':'application/json'},body:JSON.stringify(snapshot),signal:AbortSignal.timeout(12000)});
+    const result=await response.json().catch(()=>null);
+    if(!response.ok||!result?.ok)throw Error(result?.error||'Synchronizacja chwilowo niedostępna.');
+    widgetLastAt=Date.now();widgetLastSent=stamp;sent=true;
+    widgetHopperStatus.textContent='Widżet: zapisano '+fmt.format(snapshot.kg)+' kg o '+dayTime(snapshot.at)+'. Po zamknięciu Kotłowni widżet pokazuje ostatni zapis.';
+  }catch(error){widgetHopperStatus.textContent=error.message||'Nie udało się zsynchronizować widżetu.';}
+  finally{widgetPending=false;if(sent&&widgetCurrent&&widgetLastSent!==JSON.stringify(widgetCurrent)&&widgetHopperEnabled())publishWidgetHopper();}
+}
+widgetHopperToggle.onclick=()=>{
+  try{
+    if(widgetHopperEnabled()){localStorage.removeItem(widgetHopperKey);widgetHopperStatus.textContent='Synchronizacja wyłączona na tym urządzeniu.';}
+    else{localStorage.setItem(widgetHopperKey,'1');widgetLastSent=null;publishWidgetHopper(true);}
+  }catch{widgetHopperStatus.textContent='Nie można zapisać ustawienia w przeglądarce.';}
+  widgetHopperRender();
+};
+widgetHopperRender();
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){redraw();publishWidgetHopper(true);}});
+window.addEventListener('online',()=>publishWidgetHopper(true));
+window.addEventListener('kotlownia:grant',()=>publishWidgetHopper(true));
+setInterval(()=>{if(!document.hidden&&widgetHopperEnabled()){redraw();publishWidgetHopper();}},300000);
+
 function renderToday(metrics){
   const now=Date.now();
   byId('todayDate').textContent=new Intl.DateTimeFormat('pl-PL',{timeZone:'Europe/Warsaw',day:'numeric',month:'long'}).format(now);
@@ -128,6 +174,11 @@ function renderToday(metrics){
       :fromMeter?fromMeter+(metrics?.energyKgPerKwh?'':' Do przeliczenia na kg potrzebna jest kalibracja kg/kWh.')
       :energyNote);
   byId('todayHopper').textContent=stock?fmt.format(stock.kg)+' kg':'—';
+  widgetCurrent=stock&&activeCycle(metrics)&&Number.isFinite(stock.kg)&&stock.kg>=0
+    ?{kg:Number(fmt.format(stock.kg).replace(/[\s\u00a0\u202f]/g,'').replace(',','.')),source:manual?'manual':measured?'energy':'history'}
+    :null;
+  publishWidgetHopper();
+
   byId('todayHopperDays').textContent=stock?.days!=null?fmt.format(stock.days)+' dni':'—';
   byId('todayHopperDays').title=stock?'Liczba dni jest prognozą według średniej z zamkniętych cykli.':'Do prognozy potrzebny jest rzeczywisty zasyp i wcześniejszy zamknięty cykl.';
   if(!reading){
