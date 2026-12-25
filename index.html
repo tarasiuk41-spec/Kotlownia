@@ -603,6 +603,59 @@
       border: 1px solid var(--green);
     }
 
+    /* Dashboard: stock first, daily values next, editable tools on demand. */
+    #tab-dashboard .dashboard-section{min-width:0;margin-bottom:16px}
+    #tab-dashboard .dash-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+    #tab-dashboard .dash-heading h2{font-size:1.24rem;line-height:1.25;margin:3px 0 0}
+    #tab-dashboard .dash-eyebrow{font-size:.68rem;letter-spacing:.08em;font-weight:750;color:var(--text-muted)}
+    #tab-dashboard .dash-hopper{background:var(--bg-input);border:1px solid var(--border);border-radius:13px;padding:14px 16px}
+    #tab-dashboard .dash-hopper[data-level="urgent"]{border-color:var(--red)}
+    #tab-dashboard .dash-hopper[data-level="low"]{border-color:var(--amber)}
+    #tab-dashboard .dash-hopper-head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;color:var(--text-muted);font-size:.8rem;font-weight:650}
+    #tab-dashboard .dash-status{font-size:.72rem;border:1px solid var(--border);border-radius:999px;padding:4px 10px;color:var(--text-muted);max-width:100%;overflow-wrap:anywhere}
+    #tab-dashboard .dash-hopper[data-level="fresh"] .dash-status{color:var(--green);border-color:var(--green)}
+    #tab-dashboard .dash-hopper[data-level="low"] .dash-status{color:var(--amber);border-color:var(--amber)}
+    #tab-dashboard .dash-hopper[data-level="urgent"] .dash-status{color:var(--red);border-color:var(--red)}
+    #tab-dashboard .dash-hopper-values{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:12px 0}
+    #tab-dashboard .dash-hopper-values>div{min-width:0}
+    #tab-dashboard .dash-hopper-values>div+div{border-left:1px solid var(--border);padding-left:16px}
+    #tab-dashboard .dash-hopper-values dt{font-size:.76rem;color:var(--text-muted)}
+    #tab-dashboard .dash-hopper-values dd{font-size:clamp(1.7rem,4vw,2.6rem);font-weight:800;line-height:1.2;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+    #tab-dashboard #todayHopper{color:var(--accent)}
+    #tab-dashboard .dash-hopper-values small{display:block;color:var(--text-muted);font-size:.76rem;line-height:1.4;margin-top:3px}
+    #tab-dashboard .dash-source{font-size:.79rem;line-height:1.4;color:var(--text-muted);margin:5px 0;overflow-wrap:anywhere}
+    #tab-dashboard .dash-actions{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+    #tab-dashboard .dash-actions .btn{min-height:44px;flex:0 1 auto}
+    #tab-dashboard .dash-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:12px 0}
+    #tab-dashboard .dash-grid-two{grid-template-columns:repeat(2,minmax(0,1fr))}
+    #tab-dashboard .dash-stat,#tab-dashboard .dash-cycle{background:var(--bg-input);border:1px solid var(--border);border-radius:11px;padding:12px;min-width:0}
+    #tab-dashboard .dash-stat-label{color:var(--text-muted);font-size:.76rem;font-weight:650;line-height:1.3}
+    #tab-dashboard .dash-stat-value{font-size:clamp(1.1rem,2.2vw,1.5rem);font-weight:800;line-height:1.3;margin:4px 0 2px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+    #tab-dashboard .dash-stat small{display:block;color:var(--text-muted);font-size:.76rem;line-height:1.4}
+    #tab-dashboard .dash-stat small strong{color:var(--text-main)}
+    #tab-dashboard .dash-lower{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+    #tab-dashboard .dash-column{min-width:0}
+    #tab-dashboard .dash-details,#tab-dashboard #hopperCorrection,#tab-dashboard #gniazdoImport{border:1px solid var(--border);border-radius:10px;background:var(--bg-input);padding:10px 12px;margin-top:10px;min-width:0}
+    #tab-dashboard .dash-details summary,#tab-dashboard #hopperCorrection summary,#tab-dashboard #gniazdoImport summary{cursor:pointer;font-weight:650;font-size:.88rem;min-height:24px;line-height:1.4}
+    #tab-dashboard .dash-details-body{padding-top:12px}
+    #tab-dashboard .dash-details-body .period-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+    #tab-dashboard #hopperCorrection .form-grid{margin-bottom:0}
+    #tab-dashboard .dash-details-body .period-box{min-width:0;overflow-wrap:anywhere}
+    body.view-android #tab-dashboard .dash-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+    body.view-android #tab-dashboard .dash-lower{grid-template-columns:minmax(0,1fr);gap:0}
+    body.view-android #tab-dashboard .dash-hopper{padding:12px}
+    body.view-android #tab-dashboard .dash-hopper-values dd{font-size:1.85rem}
+    body.view-android #tab-dashboard .dash-actions .btn{flex:1 1 125px;width:auto;font-size:.84rem;padding:10px 8px}
+    body.view-android #tab-dashboard .dash-stat-value{font-size:1.2rem}
+    @media(max-width:680px){
+      #tab-dashboard .dash-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+      #tab-dashboard .dash-lower{grid-template-columns:minmax(0,1fr);gap:0}
+      #tab-dashboard .dash-hopper-values dd{font-size:1.65rem}
+      #tab-dashboard .dash-actions .btn{flex:1 1 130px;font-size:.84rem;padding:10px 8px}
+      #tab-dashboard .dash-hopper-values>div+div{padding-left:10px}
+      #tab-dashboard .dash-stat{padding:10px}
+    }
+
     /* Reports: clear, single-unit charts; no generated conclusions. */
     #tab-charts .chart-section{min-width:0;margin-bottom:16px}
     #tab-charts .chart-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}
@@ -1020,19 +1073,22 @@
 
   <!-- TAB 1: PULPIT I ZASYP -->
   <section id="tab-dashboard" class="tab-panel active">
-    <section class="card today-card" aria-labelledby="todayHeading">
-      <div class="today-title-row">
-        <h2 id="todayHeading">Dzisiaj <span id="todayDate"></span></h2>
+    <section class="card today-card dashboard-section" aria-labelledby="todayHeading">
+      <div class="dash-heading">
+        <div><p class="dash-eyebrow">01 · STAN BIEŻĄCY</p><h2 id="todayHeading">Dzisiaj <span id="todayDate"></span></h2></div>
         <button id="pasteFeederReading" class="btn btn-outline btn-sm" type="button">Dane i połączenie</button>
       </div>
-      <dl class="today-metrics">
-        <div><dt>Spalono z podajnika</dt><dd class="highlight-green" id="kpiFeederBurn">—</dd></div>
-        <div><dt>Koszt opału · szacunek</dt><dd id="todayFuelCost">—</dd></div>
-        <div><dt>W zasobniku · szacunek</dt><dd id="todayHopper">—</dd></div>
-        <div><dt>Zasobnik wystarczy na</dt><dd id="todayHopperDays">—</dd></div>
-      </dl>
-      <p class="kpi-sub" id="hopperSource" role="status">Zapas to szacunek z historii zasypów.</p>
-        <div class="sync-actions"><button type="button" class="btn btn-sm" id="quickTopup">+25 kg · dosypka</button></div>
+      <div class="dash-hopper" id="dashHopperCard" data-level="unknown">
+        <div class="dash-hopper-head"><span>W zasobniku · szacunek</span><span class="dash-status" id="dashHopperBadge">Brak danych</span></div>
+        <dl class="dash-hopper-values">
+          <div><dt>Ilość opału</dt><dd id="todayHopper">—</dd></div>
+          <div><dt>Wystarczy na</dt><dd id="todayHopperDays">—</dd><small id="dashDepletion">Prognoza niedostępna</small></div>
+        </dl>
+        <p class="dash-source" id="hopperSource" role="status">Zapas to szacunek z historii zasypów.</p>
+        <div class="dash-actions">
+          <button type="button" class="btn" id="quickTopup">+25 kg · dosypka</button>
+          <button type="button" class="btn btn-outline" id="openFeedPanel">Inny zasyp / dosypka</button>
+        </div>
       <details id="hopperCorrection">
         <summary>Skoryguj stan zasobnika</summary>
         <form id="hopperCorrectionForm" class="form-grid" style="margin-top:8px">
@@ -1052,73 +1108,47 @@
         <p class="kpi-sub">Bieżąca korekta po połączeniu z Gniazdkiem ustala wspólny punkt dla Kotłowni i widżetu. Starsze korekty pozostają lokalne. Nie zmienia wpisów o zasypach ani magazynu.</p>
         <p class="kpi-sub" id="hopperCorrectionStatus" role="status"></p>
       </details>
-      <p class="kpi-sub" id="kpiFeederDetails" role="status">Brak dzisiejszego odczytu podajnika z Gniazdka.</p>
-      <section id="stockAlerts" aria-label="Alerty o zapasie ekogroszku">
-        <div class="sync-actions">
-          <button type="button" class="btn btn-outline btn-sm" id="stockAlertToggle">Włącz alerty o ekogroszku</button>
-          <button type="button" class="btn btn-outline btn-sm" id="stockAlertTest" hidden>Wyślij próbne powiadomienie</button>
-        </div>
-        <p class="kpi-sub" id="stockAlertStatus" role="status">Alerty przy 10 kg i 5 kg korzystają z szacunku, nie z czujnika poziomu.</p>
-      </section>
-  <p class="kpi-sub" id="gnSyncStatus" role="status">Sprawdzam połączenie…</p>
-      <details id="gniazdoImport">
-        <summary>Pomiary z Mojego gniazdka</summary>
-        <div class="sync-actions" aria-label="Połączenie z Moim gniazdkiem">
-          <a class="btn btn-sm" id="gnSyncConnect" target="_blank" rel="noopener noreferrer" hidden>Połącz z Gniazdkiem</a>
-          <button type="button" class="btn btn-outline btn-sm" id="gnSyncRefresh" hidden>Pobierz teraz</button>
-          <button type="button" class="btn btn-outline btn-sm" id="gnSyncDisconnect" hidden>Rozłącz</button>
-          <a id="gnSyncManage" href="https://moje-gniazdko.tarasiuk41.workers.dev/kotlownia-connect" target="_blank" rel="noopener noreferrer" hidden>Zarządzaj dostępem</a>
-        </div>
-        <details class="advanced-inline"><summary>Import ręczny CSV i inne narzędzia</summary><p>Plik CSV można nadal wczytać ręcznie, np. dla starszych pomiarów.</p>
-        <a href="https://moje-gniazdko.tarasiuk41.workers.dev/" target="_blank" rel="noopener noreferrer">Otwórz Moje gniazdko</a>
-        <form id="gniazdoImportForm">
-          <label for="gniazdoFile">Wybierz plik CSV (do 512 kB)</label>
-          <input id="gniazdoFile" type="file" accept=".csv,text/csv" required>
-          <button type="submit" class="btn btn-sm" id="gniazdoLoad">Wczytaj pomiary</button>
-        </form>
-        <p id="gniazdoImportStatus" role="status"></p>
-        <p id="gniazdoStored" class="kpi-sub"></p>
-        <p class="kpi-sub">Pomiary pozostają w tej przeglądarce. Zachowaj źródłowe pliki CSV.</p></details>
-      </details>
+      </div>
+      <div class="dash-grid">
+        <article class="dash-stat">
+          <div class="dash-stat-label">Spalono dzisiaj</div>
+          <div class="dash-stat-value highlight-orange" id="kpiFeederBurn">—</div>
+          <small>Koszt: <strong id="todayFuelCost">—</strong></small>
+          <p class="dash-source" id="kpiFeederDetails" role="status">Brak dzisiejszego odczytu podajnika z Gniazdka.</p>
+        </article>
+        <article class="dash-stat">
+          <div class="dash-stat-label">Śr. podajnik · 7 dni</div>
+          <div class="dash-stat-value highlight-green" id="kpiFeederWeekly">—</div>
+          <p class="dash-source" id="kpiFeederWeeklyDetails">Brak zapisanych odczytów z poprzednich dni.</p>
+        </article>
+        <article class="dash-stat">
+          <div class="dash-stat-label">Spalono wczoraj</div>
+          <div class="dash-stat-value" id="measYesterday">—</div>
+          <p class="dash-source" id="measYesterdayInfo">Brak pomiaru</p>
+        </article>
+        <article class="dash-stat">
+          <div class="dash-stat-label">Magazyn opału</div>
+          <div class="dash-stat-value" id="kpiStockBags">—</div>
+          <p class="dash-source" id="kpiStockDetails">—</p>
+          <small id="dashWarehouseDays">Prognoza niedostępna</small>
+        </article>
+      </div>
+      <p class="dash-source" id="gnSyncStatus" role="status">Sprawdzam połączenie…</p>
     </section>
 
-    <div class="kpi-grid">
-      <div class="card">
-        <div class="kpi-title"><span>Stan magazynu opału</span> <span>📦</span></div>
-        <div class="kpi-value" id="kpiStockBags">0 worków</div>
-        <div class="kpi-sub" id="kpiStockDetails">0 kg | 0,00 zł</div>
-        <div class="kpi-sub" id="kpiFullStockDetails" style="color:var(--green); font-weight:600; font-size:0.8rem; margin-top:4px;">Cały załadowany magazyn: 0 kg | 0,00 zł</div>
-      </div>
-
-      <div class="card">
-        <div class="kpi-title"><span>Średnie spalanie (zamknięte cykle)</span> <span>🔥</span></div>
-        <div class="kpi-value highlight-orange" id="kpiAvgBurn">0,00 kg/dobę</div>
-        <div class="kpi-sub" id="kpiAvgCost">0,00 zł/dobę | 0,00 zł/kWh</div>
-      </div>
-
-      <div class="card">
-        <div class="kpi-title"><span>Średnie spalanie podajnika • 7 dni</span> <span>🔥</span></div>
-        <div class="kpi-value highlight-green" id="kpiFeederWeekly">—</div>
-        <div class="kpi-sub" id="kpiFeederWeeklyDetails">Brak zapisanych odczytów z poprzednich dni.</div>
-      </div>
-
-      <div class="card">
-        <div class="kpi-title"><span>Bieżący zasyp (trwający cykl)</span> <span>⏳</span></div>
-        <div class="kpi-value highlight-blue" id="kpiCurrentCycle">—</div>
-        <div class="kpi-sub" id="kpiCurrentCycleSub">Brak aktywnego zasypu</div>
-        <div class="kpi-sub" id="kpiCurrentWeatherSub" style="color:var(--blue); font-weight:600; font-size:0.8rem; margin-top:4px;">🌦️ Śr. temp. od zasypu: pobieranie...</div>
-      </div>
-
-    </div>
-
-    <div class="two-col">
-      <!-- Formularz zasypu -->
-      <div class="card">
-        <h2 style="margin-bottom:4px;">🪣 Załaduj podajnik</h2>
-        <p id="fullStockPriceInfo" style="font-size:0.86rem; color:var(--green); font-weight:600; margin-bottom:10px;">
-          Pełny magazyn (cena wyjściowa): 0,00 zł (0 worków / 0 kg)
-        </p>
-
+    <div class="dash-lower">
+      <div class="dash-column">
+        <section class="card dashboard-section">
+          <div class="dash-heading"><div><p class="dash-eyebrow">02 · OBSŁUGA KOTŁOWNI</p><h2>Zasypy i dostawy</h2></div><button type="button" class="btn btn-outline btn-sm" id="openDeliveryPanel">+ Dodaj dostawę</button></div>
+          <div class="dash-cycle">
+            <div class="dash-stat-label">Bieżący cykl zasypowy</div>
+            <div class="dash-stat-value highlight-blue" id="kpiCurrentCycle">—</div>
+            <p class="dash-source" id="kpiCurrentCycleSub">Brak aktywnego zasypu</p>
+            <p class="dash-source" id="kpiCurrentWeatherSub">Śr. temperatura od zasypu: —</p>
+          </div>
+          <details class="dash-details" id="feedPanel">
+            <summary>🪣 Zapisz zasyp lub dosypkę</summary>
+            <div class="dash-details-body">
         <form id="feedForm">
           <div class="form-group">
             <label for="feedKind">Rodzaj wpisu</label>
@@ -1151,40 +1181,11 @@
             <button type="submit" class="btn" id="feedSubmit">🔥 Zatwierdź zasyp podajnika</button>
           </div>
         </form>
-      </div>
-
-      <!-- Podsumowanie okresowe i dostawa -->
-      <div style="display:flex; flex-direction:column; gap:18px;">
-        <div class="card">
-          <h2>📈 Odczyty podajnika i koszty</h2>
-          <div class="period-grid measured-compare" id="measuredCompare">
-            <div class="period-box"><span>Wczoraj</span><strong id="measYesterday">—</strong><small id="measYesterdayInfo">Brak pomiaru</small></div>
-            <div class="period-box"><span>7 zakończonych dni</span><strong id="measWeek">—</strong><small id="measWeekInfo">Brak pomiarów</small></div>
-            <div class="period-box"><span>30 zakończonych dni</span><strong id="measMonth">—</strong><small id="measMonthInfo">Brak pomiarów</small></div>
-          </div>
-          <p class="kpi-sub" id="measurementCostsNote">Spalanie szacowane na podstawie licznika. Koszty orientacyjne według zapisanych dostaw; brakujących dni nie doliczam.</p>
-          <details class="advanced-inline"><summary>Rozliczone zasypy (model)</summary>
-          <div class="period-grid">
-            <div class="period-box">
-              <span>Ostatnie 7 dni</span>
-              <strong id="statWeekKg">0 kg</strong>
-              <small id="statWeekPln">0,00 zł</small>
             </div>
-            <div class="period-box">
-              <span>Bieżący miesiąc</span>
-              <strong id="statMonthKg">0 kg</strong>
-              <small id="statMonthPln">0,00 zł</small>
-            </div>
-            <div class="period-box">
-              <span>Bieżący rok / sezon</span>
-              <strong id="statYearKg">0 kg</strong>
-              <small id="statYearPln">0,00 zł</small>
-            </div>
-          </div></details>
-        </div>
-
-        <div class="card">
-          <h2>🚚 Dodaj dostawę do magazynu</h2>
+          </details>
+          <details class="dash-details" id="deliveryPanel">
+            <summary>📦 Zapisz dostawę opału</summary>
+            <div class="dash-details-body">
           <form id="deliveryForm">
             <div class="form-grid">
               <div class="form-group">
@@ -1203,13 +1204,14 @@
             <div class="form-group" style="margin-top:8px;"><label for="delPrice">Cena tej dostawy (zł/t, opcjonalna)</label><input id="delPrice" type="number" step="0.01" min="0" max="1000000" placeholder="Brak = cena orientacyjna z ustawień"></div>
             <button type="submit" class="btn btn-green" style="margin-top:12px; width:100%;">+ Dodaj opał do magazynu</button>
           </form>
-        </div>
-      </div>
-    </div>
-
-    <!-- Ostatnie wpisy -->
-    <div class="card">
-      <h2>🕒 Ostatnie zasypy (Model: zasyp zasila okres do kolejnego zasypu)</h2>
+              <p class="dash-source" id="fullStockPriceInfo" hidden>Zakupiono: —</p>
+              <p class="dash-source" id="kpiFullStockDetails">Zakupiono: —</p>
+            </div>
+          </details>
+          <details class="dash-details" id="recentFeedsPanel">
+            <summary>🕒 Ostatnie zasypy</summary>
+            <div class="dash-details-body">
+              <p class="dash-source">Model: zasyp zasila okres do kolejnego zasypu.</p>
       <div class="table-wrap">
         <table>
           <thead>
@@ -1225,6 +1227,79 @@
           </thead>
           <tbody id="recentFeedsBody"></tbody>
         </table>
+      </div>
+            </div>
+          </details>
+        </section>
+      </div>
+      <div class="dash-column">
+        <section class="card dashboard-section">
+          <div class="dash-heading"><div><p class="dash-eyebrow">03 · KOSZTY I ZUŻYCIE</p><h2>Podsumowanie okresu</h2></div><button type="button" class="btn btn-outline btn-sm" id="dashboardCharts">Wykresy</button></div>
+          <div class="dash-grid dash-grid-two" id="measuredCompare">
+            <article class="dash-stat"><div class="dash-stat-label">7 zakończonych dni</div><div class="dash-stat-value" id="measWeek">—</div><p class="dash-source" id="measWeekInfo">Brak pomiarów</p></article>
+            <article class="dash-stat"><div class="dash-stat-label">30 zakończonych dni</div><div class="dash-stat-value" id="measMonth">—</div><p class="dash-source" id="measMonthInfo">Brak pomiarów</p></article>
+          </div>
+          <p class="dash-source" id="measurementCostsNote">Szacunek z licznika podajnika. Koszty orientacyjne; brakujących dni nie doliczam.</p>
+          <details class="dash-details">
+            <summary>Rozliczone zasypy · model</summary>
+            <div class="dash-details-body">
+              <div class="dash-stat-label">Średnie spalanie z zamkniętych cykli</div>
+              <div class="dash-stat-value highlight-orange" id="kpiAvgBurn">—</div>
+              <p class="dash-source" id="kpiAvgCost">—</p>
+          <div class="period-grid">
+            <div class="period-box">
+              <span>Ostatnie 7 dni</span>
+              <strong id="statWeekKg">0 kg</strong>
+              <small id="statWeekPln">0,00 zł</small>
+            </div>
+            <div class="period-box">
+              <span>Bieżący miesiąc</span>
+              <strong id="statMonthKg">0 kg</strong>
+              <small id="statMonthPln">0,00 zł</small>
+            </div>
+            <div class="period-box">
+              <span>Bieżący rok / sezon</span>
+              <strong id="statYearKg">0 kg</strong>
+              <small id="statYearPln">0,00 zł</small>
+            </div>
+          </div>
+            </div>
+          </details>
+        </section>
+        <section class="card dashboard-section">
+          <div class="dash-heading"><div><p class="dash-eyebrow">04 · USTAWIENIA ODCZYTÓW</p><h2>Dane i powiadomienia</h2></div></div>
+      <details id="gniazdoImport">
+        <summary>Pomiary z Mojego gniazdka</summary>
+        <div class="sync-actions" aria-label="Połączenie z Moim gniazdkiem">
+          <a class="btn btn-sm" id="gnSyncConnect" target="_blank" rel="noopener noreferrer" hidden>Połącz z Gniazdkiem</a>
+          <button type="button" class="btn btn-outline btn-sm" id="gnSyncRefresh" hidden>Pobierz teraz</button>
+          <button type="button" class="btn btn-outline btn-sm" id="gnSyncDisconnect" hidden>Rozłącz</button>
+          <a id="gnSyncManage" href="https://moje-gniazdko.tarasiuk41.workers.dev/kotlownia-connect" target="_blank" rel="noopener noreferrer" hidden>Zarządzaj dostępem</a>
+        </div>
+        <details class="advanced-inline"><summary>Import ręczny CSV i inne narzędzia</summary><p>Plik CSV można nadal wczytać ręcznie, np. dla starszych pomiarów.</p>
+        <a href="https://moje-gniazdko.tarasiuk41.workers.dev/" target="_blank" rel="noopener noreferrer">Otwórz Moje gniazdko</a>
+        <form id="gniazdoImportForm">
+          <label for="gniazdoFile">Wybierz plik CSV (do 512 kB)</label>
+          <input id="gniazdoFile" type="file" accept=".csv,text/csv" required>
+          <button type="submit" class="btn btn-sm" id="gniazdoLoad">Wczytaj pomiary</button>
+        </form>
+        <p id="gniazdoImportStatus" role="status"></p>
+        <p id="gniazdoStored" class="kpi-sub"></p>
+        <p class="kpi-sub">Pomiary pozostają w tej przeglądarce. Zachowaj źródłowe pliki CSV.</p></details>
+      </details>
+          <details class="dash-details">
+            <summary>🔔 Alerty o zapasie</summary>
+            <div class="dash-details-body">
+      <section id="stockAlerts" aria-label="Alerty o zapasie ekogroszku">
+        <div class="sync-actions">
+          <button type="button" class="btn btn-outline btn-sm" id="stockAlertToggle">Włącz alerty o ekogroszku</button>
+          <button type="button" class="btn btn-outline btn-sm" id="stockAlertTest" hidden>Wyślij próbne powiadomienie</button>
+        </div>
+        <p class="kpi-sub" id="stockAlertStatus" role="status">Alerty przy 10 kg i 5 kg korzystają z szacunku, nie z czujnika poziomu.</p>
+      </section>
+            </div>
+          </details>
+        </section>
       </div>
     </div>
   </section>
@@ -2300,10 +2375,19 @@
     showToast(kind==='topup' ? `Zapisano dosypkę: +${bags} w.` : `Zapisano zasyp: ${bags} w.`);
   });
 
+  function revealDashboardPanel(id){
+    const panel=document.getElementById(id);panel.open=true;
+    panel.scrollIntoView({block:'start',behavior:'smooth'});
+  }
+  document.getElementById('openFeedPanel').addEventListener('click',()=>revealDashboardPanel('feedPanel'));
+  document.getElementById('openDeliveryPanel').addEventListener('click',()=>revealDashboardPanel('deliveryPanel'));
+  document.getElementById('dashboardCharts').addEventListener('click',()=>document.querySelector('.tab-btn[data-tab="charts"]').click());
+
   document.getElementById('quickTopup').addEventListener('click',()=>{
     const bw=Number(state.settings.bagWeight)||25;
     if(!getCalculatedMetrics().ongoingCycle)return showToast('Najpierw zapisz pierwszy pełny zasyp.',true);
     document.getElementById('feedKind').value='topup';document.getElementById('feedBags').value=String(Number((25/bw).toFixed(2)));setDefaultFormDates();updateFeedPreview();
+    document.getElementById('feedPanel').open=true;
     document.getElementById('feedForm').scrollIntoView({block:'center',behavior:'smooth'});
     showToast('Przygotowano dosypkę 25 kg. Potwierdź zapis.');
   });
@@ -2869,7 +2953,7 @@
 
 })();
 </script>
-<script type="module" src="./gniazdko-dashboard.js?v=20261225-1"></script>
+<script type="module" src="./gniazdko-dashboard.js?v=20261225-2"></script>
 <script type="module">import {mountKotlowniaBackup} from "./kotlownia-backup.js?v=1"; mountKotlowniaBackup(document.getElementById("kotlowniaBackup"));</script>
 </body>
 </html>

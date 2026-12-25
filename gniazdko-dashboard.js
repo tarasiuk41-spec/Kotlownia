@@ -230,7 +230,9 @@ async function setSharedAnchor(kg,at,source='manual',baseAtOverride=undefined,ra
     const result=await response.json().catch(()=>null);
     if(!response.ok||!result?.ok)throw Error(result?.error||'Nie zapisano wspólnego stanu.');
     sharedWarning='Wspólny stan zapisano: '+fmt.format(snapshot.kg)+' kg.';
-    await readSharedHopper(true);return true;
+    const confirmed=await readSharedHopper(true);
+    if(!confirmed||!shared||shared.stale)sharedWarning+=' Brak potwierdzonego odczytu licznika — stan pozostaje zapisem.';
+    return true;
   }catch(error){sharedWarning=error.message||'Nie zapisano wspólnego stanu.';return false;}
   finally{sharedWriting=false;redraw();}
 }
@@ -305,6 +307,44 @@ calApply.onclick=async()=>{
 };
 calMessage();
 
+// Dashboard-only guidance based on the same stock displayed above.
+function dashboardSnapshot({stock,authoritative,sharedFresh,forecastDays,rate,metrics,now}){
+  const validKg=stock&&Number.isFinite(stock.kg)&&stock.kg>=0;
+  const stale=!!authoritative&&!sharedFresh;
+  let level='unknown',badge='Brak danych';
+  if(stale){badge='Nieaktualny zapis';}
+  else if(validKg){
+    if(stock.kg<=5){level='urgent';badge='Pilnie dosyp';}
+    else if(stock.kg<=10){level='low';badge='Czas na dosypkę';}
+    else if(sharedFresh){level='fresh';badge='Wspólny odczyt';}
+    else{badge='Szacunek lokalny';}
+  }
+  let depletion='Prognoza niedostępna';
+  if(stale)depletion='Najpierw potwierdź aktualny stan';
+  else if(validKg&&stock.kg<=10)depletion='Szacunek ≤ 10 kg — sprawdź i dosyp';
+  else if(validKg&&Number.isFinite(forecastDays)&&forecastDays>=0&&forecastDays<=365){
+    const untilTen=forecastDays*Math.max(0,stock.kg-10)/stock.kg;
+    const date=new Intl.DateTimeFormat('pl-PL',{timeZone:'Europe/Warsaw',day:'numeric',month:'short'}).format(now+untilTen*86400000);
+    depletion=untilTen<1?'Do 10 kg: mniej niż doba':'Dosyp ok. '+date+' (przy 10 kg)';
+  }
+  const modelRate=Number.isFinite(metrics?.avgDailyKg)&&metrics.avgDailyKg>0?metrics.avgDailyKg:null;
+  const reserveRate=Number.isFinite(rate)&&rate>0?rate:modelRate;
+  let warehouse='Prognoza magazynu niedostępna';
+  if(reserveRate&&Number.isFinite(metrics?.stockKg)&&metrics.stockKg>=0){
+    const days=metrics.stockKg/reserveRate;
+    warehouse=days<=3650?'≈ '+fmt.format(days)+' dni z magazynu'+(rate?'':' (model)'):'Prognoza magazynu niedostępna';
+  }
+  return {level,badge,depletion,warehouse};
+}
+function renderDashboardSnapshot(args){
+  const el=byId('dashHopperCard');if(!el)return;
+  const d=dashboardSnapshot(args);
+  el.dataset.level=d.level;
+  byId('dashHopperBadge').textContent=d.badge;
+  byId('dashDepletion').textContent=d.depletion;
+  byId('dashWarehouseDays').textContent=d.warehouse;
+}
+
 function renderToday(metrics){
   const now=Date.now();
   byId('todayDate').textContent=new Intl.DateTimeFormat('pl-PL',{timeZone:'Europe/Warsaw',day:'numeric',month:'long'}).format(now);
@@ -318,6 +358,7 @@ function renderToday(metrics){
   const authoritative=shared&&getGrant()?.token===sharedToken?shared:null;
   const localStock=manual??measured??hopperEstimate(metrics);
   const stock=authoritative??localStock;
+  const sharedFresh=!!authoritative&&sharedReadSafe()&&!authoritative.stale;
   byId('hopperCorrectionClear').hidden=!correction;
   const sources=currentEnergy?.sources||[];
   const source=sources.some(s=>s.includes('tuya'))?(sources.length>1||sources.includes('lan+tuya')?'LAN i Tuya':'Tuya'):'LAN';
@@ -333,12 +374,13 @@ function renderToday(metrics){
         :'Energia według dostępnych raportów LAN i Tuya: '+meterFmt.format(currentEnergy.reportedKwh)+' kWh. Kompletność niepotwierdzona.')
       :fromMeter?fromMeter+(metrics?.energyKgPerKwh?'':' Do przeliczenia na kg potrzebna jest kalibracja kg/kWh.')
       :energyNote);
-  if(authoritative)byId('hopperSource').textContent='Wspólny stan Kotłowni i widżetu · '+(authoritative.stale||!sharedKnown?'ostatni zapis (brak ciągłości pomiaru)':'pomiar podajnika')+' z '+dayTime(authoritative.at)+'.';
+  if(authoritative)byId('hopperSource').textContent='Wspólny stan Kotłowni i widżetu · '+(!sharedFresh?'ostatni zapis (brak potwierdzonej ciągłości)':'pomiar podajnika')+' z '+dayTime(authoritative.at)+'.';
   widgetHopperStatus.textContent=sharedWarning||(!authoritative&&validGrant(getGrant())?'Ustaw aktualny stan korektą, aby rozpocząć wspólny odczyt.':'');
-  byId('todayHopper').textContent=stock?fmt.format(stock.kg)+' kg'+(authoritative&&(authoritative.stale||!sharedKnown)?' *':''):'—';
+  byId('todayHopper').textContent=stock?fmt.format(stock.kg)+' kg'+(authoritative&&!sharedFresh?' *':''):'—';
   const rate=weekRate();
-  const forecastDays=!stock?null:authoritative?(authoritative.stale||!sharedKnown?null:(stock.days??(rate?stock.kg/rate:null))):(rate?stock.kg/rate:stock.days??null);
+  const forecastDays=!stock?null:authoritative?(!sharedFresh?null:(stock.days??(rate?stock.kg/rate:null))):(rate?stock.kg/rate:stock.days??null);
   byId('todayHopperDays').textContent=Number.isFinite(forecastDays)?fmt.format(forecastDays)+' dni':'—';
+  renderDashboardSnapshot({stock,authoritative,sharedFresh,forecastDays,rate,metrics,now});
   byId('todayHopperDays').title=rate?'Prognoza według pomiarów z ostatnich 7 zakończonych dni.':'Prognoza zapasowa według zamkniętych cykli; brak dostatecznej historii podajnika.';
   updateHistoryDisplay(metrics);
   if(!reading){
@@ -394,11 +436,12 @@ byId('gniazdoImportForm').addEventListener('submit',async e=>{
   finally{button.disabled=false;}
 });
 window.addEventListener('kotlownia:metrics',event=>{renderToday(event.detail);refreshEnergy(event.detail);});
-window.addEventListener('kotlownia:grant',()=>{refreshEnergy(undefined,true);refreshFeederWeek(true);redraw();});
-window.addEventListener('online',()=>{refreshEnergy(undefined,true);refreshFeederWeek(true);});
+window.addEventListener('kotlownia:grant',()=>{refreshEnergy(undefined,true);refreshFeederWeek(true);readSharedHopper(true);redraw();});
+window.addEventListener('online',()=>{refreshEnergy(undefined,true);refreshFeederWeek(true);readSharedHopper(true);});
 byId('gnSyncRefresh').addEventListener('click',()=>{refreshEnergy(undefined,true);refreshFeederWeek(true);readSharedHopper(true);});
 setInterval(()=>{if(!document.hidden){refreshEnergy();refreshFeederWeek();}},5*60000);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshFeederWeek();});
+setInterval(()=>{if(!document.hidden&&validGrant(getGrant()))readSharedHopper(true);},60000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){refreshFeederWeek();readSharedHopper(true);}});
 window.addEventListener('storage',event=>{
   if(event.key===correctionKey){redraw();window.updateFeedPreview?.();return;}
   if(event.key!==dataKey)return;
