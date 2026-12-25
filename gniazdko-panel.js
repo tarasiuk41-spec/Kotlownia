@@ -13,6 +13,64 @@ const ab=mountAB(byId('kotlowniaAB'),{getRows:()=>rows});
 const defaultText=byId('kpiFeederDetails').textContent;
 const legacyValue=byId('kpiFeederBurn').textContent;
 const grantKey='kotlownia.gniazdko.sync.v1';
+const weekCacheKey='kotlownia.feeder-week.v1';
+const weekEndpoint='https://moje-gniazdko.tarasiuk41.workers.dev/api/kotlownia/sync.csv?week=1';
+const weekFmt=new Intl.NumberFormat('pl-PL',{maximumFractionDigits:2});
+let weekPending=null,weekAttempt=null;
+function expectedWeek(now=Date.now()){
+  const today=warsawDay.format(now),end=Date.parse(today+'T00:00:00Z');
+  return Array.from({length:7},(_,i)=>new Date(end-(7-i)*86400000).toISOString().slice(0,10));
+}
+function validatedWeek(payload,now=Date.now()){
+  const dates=expectedWeek(now);
+  if(!payload||payload.from!==dates[0]||payload.to!==dates[6]||!Array.isArray(payload.days)||payload.days.length!==7||!Number.isSafeInteger(payload.asOf)||payload.asOf>now+60000)return null;
+  const rows=dates.map(date=>payload.days.filter(r=>r?.date===date));
+  if(rows.some(r=>r.length!==1))return null;
+  const valid=rows.map(r=>r[0]).filter(r=>typeof r.kg==='number'&&Number.isFinite(r.kg)&&r.kg>=0&&r.kg<=1000&&Number.isSafeInteger(r.at)&&r.at>0&&r.at<=now&&
+    ['lan','tuya','panel','archive','lan-runtime'].includes(r.source));
+  return {count:valid.length,average:valid.length?valid.reduce((sum,row)=>sum+row.kg,0)/valid.length:null,from:dates[0],to:dates[6],defaultCalibration:payload.calibration==='default'};
+}
+function renderFeederWeek(payload,cached=false){
+  const summary=validatedWeek(payload);
+  if(!summary)return false;
+  const head=byId('kpiFeederWeekly'),detail=byId('kpiFeederWeeklyDetails');
+  const short=d=>d.slice(8,10)+'.'+d.slice(5,7);
+  head.textContent=summary.average===null?'—':weekFmt.format(summary.average)+' kg/dobę';
+  detail.textContent=short(summary.from)+'–'+short(summary.to)+': '+summary.count+'/7 dni z potwierdzonymi odczytami. '+
+    (summary.count?'Szacunek z rejestrów licznika lub niemal pełnej historii pracy; braków nie dolicza.':'Brak wystarczających danych pomiarowych.')+
+    (summary.defaultCalibration&&summary.count?' Kalibracja domyślna.':'')+(cached?' (ostatni zapis)':'');
+  return true;
+}
+function cachedFeederWeek(){
+  try{return renderFeederWeek(JSON.parse(localStorage.getItem(weekCacheKey)||'null'),true);}
+  catch{return false;}
+}
+async function refreshFeederWeek(force=false){
+  if(location.origin!=='https://tarasiuk41-spec.github.io')return;
+  let grant;
+  try{grant=JSON.parse(localStorage.getItem(grantKey)||'null');}catch{}
+  if(!validGrant(grant))return;
+  if(weekPending?.token===grant.token)return;
+  const key=expectedWeek().join(',');
+  if(!force&&weekAttempt?.key===key&&weekAttempt?.token===grant.token&&Date.now()-weekAttempt.at<30*60000)return;
+  const operation={token:grant.token};weekPending=operation;weekAttempt={key,token:grant.token,at:Date.now()};
+  const cached=cachedFeederWeek();
+  if(!cached){byId('kpiFeederWeekly').textContent='—';byId('kpiFeederWeeklyDetails').textContent='Pobieram odczyty z ostatnich 7 zakończonych dni…';}
+  try{
+    const response=await fetch(weekEndpoint,{method:'GET',credentials:'omit',cache:'no-store',headers:{Authorization:'Bearer '+grant.token},signal:AbortSignal.timeout(18000)});
+    if(!response.ok)throw Error('unavailable');
+    const payload=await response.json();
+    if(weekPending!==operation)return;
+    let activeGrant;try{activeGrant=JSON.parse(localStorage.getItem(grantKey)||'null');}catch{}
+    if(activeGrant?.token!==operation.token)return;
+    if(!renderFeederWeek(payload))throw Error('invalid');
+    try{localStorage.setItem(weekCacheKey,JSON.stringify(payload));}catch{}
+  }catch{
+    if(weekPending!==operation)return;
+    if(!cachedFeederWeek()){byId('kpiFeederWeekly').textContent='—';byId('kpiFeederWeeklyDetails').textContent='Nie można pobrać historii 7 dni. Spróbuj odświeżyć pomiary z Gniazdka.';}
+  }finally{if(weekPending===operation)weekPending=null;}
+}
+
 let energy=null, pending=null, attempted=null, energyNote='';
 const dayTime=time=>new Intl.DateTimeFormat('pl-PL',{timeZone:'Europe/Warsaw',hour:'2-digit',minute:'2-digit',day:'2-digit',month:'2-digit'}).format(time);
 window.currentEnergyReserve=metrics=>energyReserve(metrics,energy);
@@ -234,10 +292,11 @@ byId('gniazdoImportForm').addEventListener('submit',async e=>{
   finally{button.disabled=false;}
 });
 window.addEventListener('kotlownia:metrics',event=>{renderToday(event.detail);refreshEnergy(event.detail);});
-window.addEventListener('kotlownia:grant',()=>{refreshEnergy(undefined,true);redraw();});
-window.addEventListener('online',()=>refreshEnergy(undefined,true));
-byId('gnSyncRefresh').addEventListener('click',()=>refreshEnergy(undefined,true));
-setInterval(()=>{if(!document.hidden)refreshEnergy()},5*60000);
+window.addEventListener('kotlownia:grant',()=>{refreshEnergy(undefined,true);refreshFeederWeek(true);redraw();});
+window.addEventListener('online',()=>{refreshEnergy(undefined,true);refreshFeederWeek(true);});
+byId('gnSyncRefresh').addEventListener('click',()=>{refreshEnergy(undefined,true);refreshFeederWeek(true);});
+setInterval(()=>{if(!document.hidden){refreshEnergy();refreshFeederWeek();}},5*60000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshFeederWeek();});
 window.addEventListener('storage',event=>{
   if(event.key===correctionKey){redraw();window.updateFeedPreview?.();return;}
   if(event.key!==dataKey)return;
@@ -248,3 +307,4 @@ window.addEventListener('storage',event=>{
 redraw();
 
 refreshEnergy();
+refreshFeederWeek();
