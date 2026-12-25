@@ -1073,6 +1073,22 @@
 </nav>
 
 <main class="container">
+<style>#kotlowniaAccount [hidden]{display:none!important}</style>
+<section id="kotlowniaAccount" class="card" aria-label="Prywatne konto" style="margin-bottom:14px;padding:14px">
+  <div class="dash-heading"><div><p class="dash-eyebrow">KONTO · BAZA W CHMURZE</p><h2 style="margin:0">Twoja Kotłownia</h2></div>
+    <div style="display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end">
+      <a class="btn btn-sm" data-account-login target="_blank" rel="noopener noreferrer" hidden>Zaloguj do konta</a>
+      <button class="btn btn-outline btn-sm" type="button" data-account-refresh hidden>Synchronizuj</button>
+      <button class="btn btn-outline btn-sm" type="button" data-account-logout hidden>Wyloguj</button>
+    </div>
+  </div>
+  <p data-account-status class="dash-source" role="status">Sprawdzam konto…</p>
+  <p data-account-local class="dash-source" hidden></p><p data-account-remote class="dash-source" hidden></p>
+  <div style="display:flex;flex-wrap:wrap;gap:8px">
+    <button class="btn btn-sm" type="button" data-account-upload hidden>Zapisz bazę z tego urządzenia</button>
+    <button class="btn btn-outline btn-sm" type="button" data-account-pull hidden>Wczytaj bazę konta</button>
+  </div>
+</section>
 
   <!-- TAB 1: PULPIT I ZASYP -->
   <section id="tab-dashboard" class="tab-panel active">
@@ -1728,6 +1744,7 @@
     window.KotlowniaBackup?.capture();
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     window.KotlowniaBackup?.capture();
+    window.dispatchEvent(new Event('kotlownia:state-change'));
   }
 
   function showToast(msg, isError = false) {
@@ -2873,6 +2890,28 @@
     showToast(`Przełączono widok: ${label}`);
   }
 
+  // Only application records and explicit calibration/correction are synced.
+  // Never send connection tokens, caches, UI preferences or browser credentials.
+  const accountLocalFields={calibration:'kotlownia.calibration.v1',correction:'kotlownia.hopper-correction.v1'};
+  function accountLocalValue(key){try{return JSON.parse(localStorage.getItem(key)||'null');}catch{return null;}}
+  window.KotlowniaAccountState={
+    read(){return {records:JSON.parse(JSON.stringify(state)),calibration:accountLocalValue(accountLocalFields.calibration),correction:accountLocalValue(accountLocalFields.correction)};},
+    apply(value){
+      if(!value?.records||!Array.isArray(value.records.feeds)||!Array.isArray(value.records.deliveries)||!Array.isArray(value.records.cleanings)||!Array.isArray(value.records.presets))throw Error('Nieprawidłowa baza konta.');
+      const before=this.read(),keys=[STORAGE_KEY,...Object.values(accountLocalFields)],prior=keys.map(k=>[k,localStorage.getItem(k)]);
+      // Do not replace an independent local database unless its backup was stored successfully.
+      window.KotlowniaBackup?.capture();
+      localStorage.setItem('kotlownia.account.pre-restore.v1',JSON.stringify({at:Date.now(),data:before}));
+      try{
+        localStorage.setItem(STORAGE_KEY,JSON.stringify(value.records));
+        for(const [name,key] of Object.entries(accountLocalFields)){if(value[name]==null)localStorage.removeItem(key);else localStorage.setItem(key,JSON.stringify(value[name]));}
+      }catch(error){for(const [key,old] of prior){if(old==null)localStorage.removeItem(key);else localStorage.setItem(key,old);}throw error;}
+      state=loadState();window.KotlowniaBackup?.capture();
+      renderAll();window.updateFeedPreview?.();
+    }
+  };
+  window.addEventListener('storage',e=>{if(e.key===STORAGE_KEY){state=loadState();renderAll();window.updateFeedPreview?.();}});
+
   // Start aplikacji
   applyViewMode(localStorage.getItem(VIEW_MODE_KEY) || 'auto');
   applyAppTheme(localStorage.getItem(THEME_KEY) || 'classic');
@@ -2958,6 +2997,7 @@
 </script>
 <script type="module" src="./gniazdko-dashboard.js?v=20261225-3"></script>
 <script type="module">import {mountKotlowniaBackup} from "./kotlownia-backup.js?v=1"; mountKotlowniaBackup(document.getElementById("kotlowniaBackup"));</script>
+<script type="module">import {mountAccount} from "./kotlownia-account.js?v=1"; mountAccount(document.getElementById("kotlowniaAccount"),window.KotlowniaAccountState);</script>
 </body>
 </html>
 
