@@ -14,6 +14,8 @@
 
   <!-- Chart.js & SheetJS CDN -->
   <script src="./hopper-ledger.js?v=dosypki-1"></script>
+  <script src="./fuel-cost-ledger.js?v=1"></script>
+  <script src="./kotlownia-insights.js?v=1"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js" integrity="sha384-JUh163oCRItcbPme8pYnROHQMC6fNKTBWtRG3I3I0erJkzNgL7uxKlNwcrcFKeqF" crossorigin="anonymous"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" integrity="sha384-vtjasyidUo0kW94K5MXDXntzOJpQgBKXmE7e2Ga4LG0skTTLeBi97eFAXsqewJjw" crossorigin="anonymous"></script>
 
@@ -996,7 +998,8 @@
     .sync-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px}
     .sync-actions [hidden]{display:none!important}
     #kotlowniaAB input,#kotlowniaAB button{max-width:100%;min-width:0}
-    @media(max-width:680px){.today-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
+    @media(max-width:680px){.today-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.measured-compare{grid-template-columns:1fr!important}}
+.advanced-inline{margin-top:10px;padding:8px 0;border-top:1px solid var(--border)}.advanced-inline>summary{cursor:pointer;font-weight:650}.measured-compare{margin-bottom:8px}.kpi-sub{overflow-wrap:anywhere}body.view-android .today-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
 </style>
 </head>
 <body>
@@ -1036,15 +1039,16 @@
     <section class="card today-card" aria-labelledby="todayHeading">
       <div class="today-title-row">
         <h2 id="todayHeading">Dzisiaj <span id="todayDate"></span></h2>
-        <button id="pasteFeederReading" class="btn btn-outline btn-sm" type="button">Pomiary z Gniazdka</button>
+        <button id="pasteFeederReading" class="btn btn-outline btn-sm" type="button">Dane i połączenie</button>
       </div>
       <dl class="today-metrics">
         <div><dt>Spalono z podajnika</dt><dd class="highlight-green" id="kpiFeederBurn">—</dd></div>
-        <div><dt>Koszt przy obecnej cenie</dt><dd id="todayFuelCost">—</dd></div>
+        <div><dt>Koszt opału · szacunek</dt><dd id="todayFuelCost">—</dd></div>
         <div><dt>W zasobniku · szacunek</dt><dd id="todayHopper">—</dd></div>
         <div><dt>Zasobnik wystarczy na</dt><dd id="todayHopperDays">—</dd></div>
       </dl>
       <p class="kpi-sub" id="hopperSource" role="status">Zapas to szacunek z historii zasypów.</p>
+        <div class="sync-actions"><button type="button" class="btn btn-sm" id="quickTopup">+25 kg · dosypka</button></div>
       <details id="hopperCorrection">
         <summary>Skoryguj stan zasobnika</summary>
         <form id="hopperCorrectionForm" class="form-grid" style="margin-top:8px">
@@ -1061,7 +1065,7 @@
             <button type="button" class="btn btn-outline btn-sm" id="hopperCorrectionClear" hidden>Usuń korektę</button>
           </div>
         </form>
-        <p class="kpi-sub">Tylko w tej przeglądarce. Nie zmienia zasypów, magazynu ani ustawień alertów.</p>
+        <p class="kpi-sub">Bieżąca korekta po połączeniu z Gniazdkiem ustala wspólny punkt dla Kotłowni i widżetu. Starsze korekty pozostają lokalne. Nie zmienia wpisów o zasypach ani magazynu.</p>
         <p class="kpi-sub" id="hopperCorrectionStatus" role="status"></p>
       </details>
       <p class="kpi-sub" id="kpiFeederDetails" role="status">Brak dzisiejszego odczytu podajnika z Gniazdka.</p>
@@ -1081,7 +1085,7 @@
           <button type="button" class="btn btn-outline btn-sm" id="gnSyncDisconnect" hidden>Rozłącz</button>
           <a id="gnSyncManage" href="https://moje-gniazdko.tarasiuk41.workers.dev/kotlownia-connect" target="_blank" rel="noopener noreferrer" hidden>Zarządzaj dostępem</a>
         </div>
-        <p>Plik CSV można nadal wczytać ręcznie, np. dla starszych pomiarów.</p>
+        <details class="advanced-inline"><summary>Import ręczny CSV i inne narzędzia</summary><p>Plik CSV można nadal wczytać ręcznie, np. dla starszych pomiarów.</p>
         <a href="https://moje-gniazdko.tarasiuk41.workers.dev/" target="_blank" rel="noopener noreferrer">Otwórz Moje gniazdko</a>
         <form id="gniazdoImportForm">
           <label for="gniazdoFile">Wybierz plik CSV (do 512 kB)</label>
@@ -1090,7 +1094,7 @@
         </form>
         <p id="gniazdoImportStatus" role="status"></p>
         <p id="gniazdoStored" class="kpi-sub"></p>
-        <p class="kpi-sub">Pomiary zostają w tej przeglądarce. Nie zmieniają wpisów o zasypach ani nie trafiają do kopii XLSX. Zachowaj źródłowe pliki CSV.</p>
+        <p class="kpi-sub">Pomiary pozostają w tej przeglądarce. Zachowaj źródłowe pliki CSV.</p></details>
       </details>
     </section>
 
@@ -1142,7 +1146,7 @@
           <div class="form-grid">
             <div class="form-group">
               <label for="feedBags">Liczba worków (np. 2 lub 1.5)</label>
-              <input type="number" id="feedBags" step="0.1" min="0.1" value="2" required />
+              <input type="number" id="feedBags" step="0.01" min="0.1" value="2" required />
             </div>
             <div class="form-group">
               <label for="feedDate">Data i godzina zasypu</label>
@@ -1168,7 +1172,14 @@
       <!-- Podsumowanie okresowe i dostawa -->
       <div style="display:flex; flex-direction:column; gap:18px;">
         <div class="card">
-          <h2>📈 Zużycie w okresach (rozliczone)</h2>
+          <h2>📈 Odczyty podajnika i koszty</h2>
+          <div class="period-grid measured-compare" id="measuredCompare">
+            <div class="period-box"><span>Wczoraj</span><strong id="measYesterday">—</strong><small id="measYesterdayInfo">Brak pomiaru</small></div>
+            <div class="period-box"><span>7 zakończonych dni</span><strong id="measWeek">—</strong><small id="measWeekInfo">Brak pomiarów</small></div>
+            <div class="period-box"><span>30 zakończonych dni</span><strong id="measMonth">—</strong><small id="measMonthInfo">Brak pomiarów</small></div>
+          </div>
+          <p class="kpi-sub" id="measurementCostsNote">Spalanie szacowane na podstawie licznika. Koszty orientacyjne według zapisanych dostaw; brakujących dni nie doliczam.</p>
+          <details class="advanced-inline"><summary>Rozliczone zasypy (model)</summary>
           <div class="period-grid">
             <div class="period-box">
               <span>Ostatnie 7 dni</span>
@@ -1185,7 +1196,7 @@
               <strong id="statYearKg">0 kg</strong>
               <small id="statYearPln">0,00 zł</small>
             </div>
-          </div>
+          </div></details>
         </div>
 
         <div class="card">
@@ -1205,6 +1216,7 @@
                 <input type="text" id="delNote" placeholder="np. 1 tona Pieklorz" />
               </div>
             </div>
+            <div class="form-group" style="margin-top:8px;"><label for="delPrice">Cena tej dostawy (zł/t, opcjonalna)</label><input id="delPrice" type="number" step="0.01" min="0" max="1000000" placeholder="Brak = cena orientacyjna z ustawień"></div>
             <button type="submit" class="btn btn-green" style="margin-top:12px; width:100%;">+ Dodaj opał do magazynu</button>
           </form>
         </div>
@@ -1249,8 +1261,8 @@
       <!-- Analiza AI pod wykresem 1 -->
       <div class="ai-box">
         <div class="ai-header">
-          <div class="ai-title">✨ Analiza AI – Korelacja spalania i charakterystyka budynku</div>
-          <button type="button" class="btn btn-purple" onclick="refreshAIAnalysis()">🔄 Odśwież analizę AI</button>
+          <div class="ai-title">Wnioski – Korelacja spalania i charakterystyka budynku</div>
+          
         </div>
         <ul class="ai-list" id="aiCorrInsights"></ul>
       </div>
@@ -1258,30 +1270,30 @@
 
     <div class="two-col-equal">
       <div class="card">
-        <h2>📅 Zużycie miesięczne (kg i PLN) vs śr. temp. miesiąca (°C)</h2>
+        <h2>📅 Rozliczone zużycie miesięczne (model) i temperatura</h2>
         <div class="chart-box">
           <canvas id="chartMonthly"></canvas>
         </div>
         <!-- Analiza AI pod wykresem 2 -->
         <div class="ai-box">
           <div class="ai-header">
-            <div class="ai-title">✨ Analiza AI – Sezonowość i koszty miesięczne</div>
-            <button type="button" class="btn btn-purple" onclick="refreshAIAnalysis()">🔄 Odśwież analizę AI</button>
+            <div class="ai-title">Wnioski – Sezonowość i koszty miesięczne</div>
+            
           </div>
           <ul class="ai-list" id="aiMonthlyInsights"></ul>
         </div>
       </div>
 
       <div class="card">
-        <h2>📆 Dzienne zużycie w ostatnich 30 dniach (kg)</h2>
+        <h2>📆 Spalanie podajnika · 30 zakończonych dni</h2><p class="kpi-sub">Dane z licznika podajnika. Puste dni to brak wiarygodnego pomiaru, nie zero.</p>
         <div class="chart-box">
           <canvas id="chartDaily30"></canvas>
         </div>
         <!-- Analiza AI pod wykresem 3 -->
         <div class="ai-box">
           <div class="ai-header">
-            <div class="ai-title">✨ Analiza AI – Trend 30-dniowy i stabilność kotła</div>
-            <button type="button" class="btn btn-purple" onclick="refreshAIAnalysis()">🔄 Odśwież analizę AI</button>
+            <div class="ai-title">Wnioski – Trend 30-dniowy i stabilność kotła</div>
+            
           </div>
           <ul class="ai-list" id="aiDaily30Insights"></ul>
         </div>
@@ -1460,10 +1472,17 @@
           </div>
           <button type="submit" class="btn" style="margin-top:16px;">💾 Zapisz ustawienia</button>
         </form>
+        <details id="calibrationPanel" class="advanced-inline" style="margin-top:16px">
+          <summary>Kalibracja na podstawie dwóch pomiarów</summary>
+          <p class="kpi-sub">Podaj rzeczywistą ilość opału w zasobniku na początku i końcu pomiaru. Dosypki wpisuj w historii. Kalkulacja używa potwierdzonego zużycia energii pomiędzy pomiarami.</p>
+          <div class="form-group"><label for="calibrationKg">Zmierzona ilość opału (kg)</label><input id="calibrationKg" type="number" step="0.1" min="0" max="10000" inputmode="decimal"></div>
+          <div class="sync-actions"><button class="btn btn-outline btn-sm" id="calibrationStart" type="button">Zapisz pomiar początkowy</button><button class="btn btn-outline btn-sm" id="calibrationFinish" type="button">Oblicz z drugiego pomiaru</button><button class="btn btn-sm" id="calibrationApply" type="button" hidden>Zastosuj współczynnik</button></div>
+          <p class="kpi-sub" id="calibrationStatus" role="status">Rozpocznij od pomiaru rzeczywistej ilości węgla.</p>
+        </details>
       </div>
 
       <div class="card">
-        <h2>📊 Kopia zapasowa, Excel (.xlsx) i Udostępnianie</h2>
+        <h2>📊 Kopia zapasowa, Excel (.xlsx) i Udostępnianie</h2><div id="kotlowniaBackup"></div>
         <p style="font-size:0.88rem; color:var(--text-muted); margin-bottom:14px;">
           Eksportuj całą bazę do pliku Excel (`.xlsx`), wyślij kopię jednym kliknięciem na WhatsApp / E-mail w telefonie Android lub wgraj zapisany plik z dysku.
         </p>
@@ -1476,8 +1495,8 @@
             <input type="file" id="importExcelInput" accept=".xlsx,.xls" onchange="importFromExcel(event)" />
           </div>
 
-          <button type="button" class="btn btn-outline" onclick="loadExampleData()">🧪 Wczytaj przykładowe dane testowe (21.10 → dziś)</button>
-          <button type="button" class="btn btn-danger" onclick="resetAllData()">🗑️ Wyczyść wszystkie dane aplikacji</button>
+          <details class="advanced-inline"><summary>Ustawienia zaawansowane</summary><p class="kpi-sub">Poniższe czynności mogą zastąpić dane w tej przeglądarce. Najpierw wykonaj kopię.</p><div class="sync-actions"><button type="button" class="btn btn-outline" onclick="loadExampleData()">🧪 Wczytaj dane testowe</button>
+          <button type="button" class="btn btn-danger" onclick="resetAllData()">🗑️ Wyczyść dane aplikacji</button></div></details>
         </div>
       </div>
     </div>
@@ -1505,6 +1524,7 @@
           <label for="editDateOnly">Data dostawy</label>
           <input type="date" id="editDateOnly" />
         </div>
+        <div class="form-group" id="editPriceGroup" style="display:none"><label for="editPrice">Cena dostawy (zł/t, opcjonalna)</label><input id="editPrice" type="number" step="0.01" min="0" max="1000000"></div>
         <div class="form-group" id="editTempGroup">
           <label for="editTemp">Temperatura zewn. (°C)</label>
           <input type="number" id="editTemp" step="0.1" />
@@ -1623,7 +1643,9 @@
   }
 
   function saveState() {
+    window.KotlowniaBackup?.capture();
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    window.KotlowniaBackup?.capture();
   }
 
   function showToast(msg, isError = false) {
@@ -1840,20 +1862,22 @@
 
     const nowMs = Date.now();
     const {rows: sortedFeeds, cycles: grouped} = KotlowniaLedger.group(state.feeds, nowMs);
+    const costs=KotlowniaFuelCosts.calculate(state.deliveries, sortedFeeds,bw,state.settings.pricePerTon,nowMs);
 
     const cycles = [];
     for (let i = 0; i < grouped.length; i++) {
       const curr = grouped[i];
       const next = grouped[i + 1] || null;
       const weightKg = curr.bags * bw;
-      const costPln = weightKg * pricePerKg;
+      const valuation=KotlowniaFuelCosts.cycleCost(curr,costs);
+      const costPln = valuation.costPln;
 
       if (next) {
         const t1 = new Date(curr.date).getTime();
         const t2 = new Date(next.date).getTime();
         const diffDays = Math.max((t2 - t1) / (1000 * 60 * 60 * 24), 0.01);
         const dailyKg = weightKg / diffDays;
-        const dailyPln = dailyKg * pricePerKg;
+        const dailyPln = costPln / diffDays;
 
         const trackedW = getPeriodWeatherStats(curr.date, next.date);
         const fallbackTemps = [curr.temp, next.temp]
@@ -1866,6 +1890,7 @@
           ...curr,
           weightKg,
           costPln,
+          costEstimatedKg: valuation.estimatedKg,
           status: 'closed',
           endDate: next.date,
           durationDays: diffDays,
@@ -1883,6 +1908,7 @@
           ...curr,
           weightKg,
           costPln,
+          costEstimatedKg: valuation.estimatedKg,
           status: 'ongoing',
           endDate: null,
           durationDays: elapsedDays,
@@ -1894,18 +1920,16 @@
       }
     }
 
-    const totalDeliveredBags = state.deliveries.reduce((sum, d) => sum + Number(d.bags), 0);
-    const totalFedBags = sortedFeeds.reduce((sum, f) => sum + Number(f.bags), 0);
-    const stockBags = Math.max(0, totalDeliveredBags - totalFedBags);
-    const stockKg = stockBags * bw;
-    const stockPln = stockKg * pricePerKg;
+    const totalDeliveredBags = costs.totalDeliveredKg / bw;
+    const stockKg = costs.stockKg, stockBags=stockKg/bw;
+    const stockPln = costs.stockPln;
 
     const closedCycles = cycles.filter(c => c.status === 'closed');
     const recentClosed = closedCycles.slice(-5);
     const totalRecentKg = recentClosed.reduce((s, c) => s + c.weightKg, 0);
     const totalRecentDays = recentClosed.reduce((s, c) => s + c.durationDays, 0);
     const avgDailyKg = totalRecentDays > 0 ? totalRecentKg / totalRecentDays : 0;
-    const avgDailyPln = avgDailyKg * pricePerKg;
+    const avgDailyPln = totalRecentDays>0 ? recentClosed.reduce((sum,c)=>sum+c.costPln,0)/totalRecentDays : 0;
 
     const kwhPerKg = (calorific * eff) / 3.6;
     const costPerKwh = kwhPerKg > 0 ? pricePerKg / kwhPerKg : 0;
@@ -1916,16 +1940,18 @@
     const totalAvailableKg = stockKg + remainingInHopperKg;
     const forecastDays = avgDailyKg > 0 ? totalAvailableKg / avgDailyKg : null;
 
-    const dailyMap = {};
+    const dailyMap = {}, dailyCostMap={};
     closedCycles.forEach(c => {
       const start = new Date(c.date);
       const end = new Date(c.endDate);
       const steps = Math.max(1, Math.ceil((end - start) / (1000 * 60 * 60 * 24)));
       const kgPerStep = c.weightKg / steps;
+      const valuation=KotlowniaFuelCosts.cycleCost(c,costs);
       for (let s = 0; s < steps; s++) {
         const d = new Date(start.getTime() + s * 24 * 60 * 60 * 1000);
         const key = d.toISOString().slice(0, 10);
         dailyMap[key] = (dailyMap[key] || 0) + kgPerStep;
+        dailyCostMap[key]=(dailyCostMap[key]||0)+KotlowniaFuelCosts.consumed(valuation,kgPerStep,pricePerKg,s*kgPerStep).costPln;
       }
     });
 
@@ -1934,15 +1960,16 @@
     const currentMonthPrefix = now.toISOString().slice(0, 7);
     const currentYearPrefix = now.toISOString().slice(0, 4);
 
-    let weekKg = 0, monthKg = 0, yearKg = 0;
+    let weekKg = 0, monthKg = 0, yearKg = 0,weekPln=0,monthPln=0,yearPln=0;
     Object.entries(dailyMap).forEach(([dayStr, kg]) => {
-      if (dayStr >= sevenDaysAgo) weekKg += kg;
-      if (dayStr.startsWith(currentMonthPrefix)) monthKg += kg;
-      if (dayStr.startsWith(currentYearPrefix)) yearKg += kg;
+      const value=dailyCostMap[dayStr]||0;
+      if (dayStr >= sevenDaysAgo) {weekKg += kg;weekPln+=value;}
+      if (dayStr.startsWith(currentMonthPrefix)) {monthKg += kg;monthPln+=value;}
+      if (dayStr.startsWith(currentYearPrefix)) {yearKg += kg;yearPln+=value;}
     });
 
-    const totalDeliveredKg = totalDeliveredBags * bw;
-    const totalDeliveredPln = totalDeliveredKg * pricePerKg;
+    const totalDeliveredKg = costs.totalDeliveredKg;
+    const totalDeliveredPln = costs.totalDeliveredPln;
 
     return {
       bw,
@@ -1962,16 +1989,15 @@
       avgDailyPln,
       costPerKwh,
       forecastDays,
-      dailyMap,
-      weekKg,
-      weekPln: weekKg * pricePerKg,
-      monthKg,
-      monthPln: monthKg * pricePerKg,
-      yearKg,
-      yearPln: yearKg * pricePerKg
+      dailyMap,dailyCostMap,costs,
+      weekKg,weekPln,
+      monthKg,monthPln,
+      yearKg,yearPln
     };
   }
 
+  function escapeHtml(value) {return String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+  function fifoText(value) {return value?((value.estimatedKg>0?'≈ ':'')+formatPln(value.costPln)):'—';}
   function formatPln(val) {
     return val.toLocaleString('pl-PL', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' zł';
   }
@@ -2059,36 +2085,28 @@
       mKeys.forEach(k => { if (monthTotals[k] > monthTotals[maxM]) maxM = k; });
       const maxKg = monthTotals[maxM];
       const maxTempTxt = monthTempAcc[maxM] ? ` przy śr. temp. dobowej ${(monthTempAcc[maxM].sum / monthTempAcc[maxM].count).toFixed(1)} °C` : '';
-      monthItems.push(`Najbardziej energochłonny miesiąc w bazie: ${maxM}${maxTempTxt} – rozliczono ${maxKg.toFixed(1)} kg (${(maxKg / m.bw).toFixed(1)} worków) o wartości ${formatPln(maxKg * m.pricePerKg)}.`);
+      monthItems.push(`Najbardziej energochłonny miesiąc w bazie: ${maxM}${maxTempTxt} – rozliczono ${maxKg.toFixed(1)} kg (${(maxKg / m.bw).toFixed(1)} worków) o wartości ${formatPln(Object.entries(m.dailyCostMap).filter(([date])=>date.startsWith(maxM)).reduce((n,[,cost])=>n+cost,0))}.`);
 
       const now = new Date();
       const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
       const estMonthKg = m.avgDailyKg * daysInMonth;
-      monthItems.push(`Prognoza pełnego miesiąca przy obecnym tempie (${m.avgDailyKg.toFixed(2)} kg/d): ok. ${estMonthKg.toFixed(0)} kg (${Math.ceil(estMonthKg / m.bw)} worków), co odpowiada kwocie ${formatPln(estMonthKg * m.pricePerKg)}.`);
+      monthItems.push(`Prognoza pełnego miesiąca według zamkniętych cykli (${m.avgDailyKg.toFixed(2)} kg/d): ok. ${estMonthKg.toFixed(0)} kg (${Math.ceil(estMonthKg / m.bw)} worków), co odpowiada kwocie ${formatPln(m.avgDailyPln * daysInMonth)}.`);
     }
     monthEl.innerHTML = monthItems.map(txt => `<li>${txt}</li>`).join('');
 
-    // 3. 30 dni
+    // 3. Actual daily registers and weather paired on the same completed date.
     const d30El = document.getElementById('aiDaily30Insights');
     const d30Items = [];
-    const last30Vals = [];
-    for (let i = 29; i >= 0; i--) {
-      const d = new Date(Date.now() - i * 24 * 60 * 60 * 1000);
-      const key = d.toISOString().slice(0, 10);
-      last30Vals.push(m.dailyMap[key] || 0);
-    }
-    const activeDays = last30Vals.filter(v => v > 0);
-    if (activeDays.length === 0) {
-      d30Items.push('Brak rozliczonych dni w ostatnich 30 dobach.');
-    } else {
-      const sum30 = activeDays.reduce((a, b) => a + b, 0);
-      const avg30 = sum30 / activeDays.length;
-      d30Items.push(`W rozliczonych dniach z ostatniego miesiąca (${activeDays.length} dni) spaliłeś łącznie ${sum30.toFixed(1)} kg opału za ${formatPln(sum30 * m.pricePerKg)} (średnio ${avg30.toFixed(2)} kg/dobę).`);
-
-      if (m.ongoingCycle) {
-        const estLeftPct = m.stockEstimate ? Math.min(100,m.stockEstimate.kg / m.ongoingCycle.weightKg * 100) : null;
-        if(estLeftPct!==null) d30Items.push(`Szacowany poziom w zasobniku (bieżący zasyp ${m.ongoingCycle.weightKg.toFixed(0)} kg trwa ${m.ongoingCycle.durationDays.toFixed(1)} dni): pozostało ok. ${estLeftPct.toFixed(0)}% wsypanego opału.`);
-      }
+    const history=window.kotlowniaMeasurementHistory;
+    const sum=KotlowniaInsights.sliceSummary(history,30,date=>window.measurementCostForDate?.(date,m));
+    const weather=KotlowniaInsights.weatherComparison(history,state.dailyWeather);
+    if(!sum?.count)d30Items.push('Brak wiarygodnych odczytów podajnika; połącz z Gniazdkiem.');
+    else {
+      d30Items.push('Potwierdzone odczyty: '+sum.count+'/30 dni. Łącznie '+sum.total.toFixed(1)+' kg; średnio '+sum.average.toFixed(2)+' kg/dobę. Braków nie zastępuję zerami.');
+      if(sum.cost!==null)d30Items.push('Orientacyjny koszt zmierzonego spalania według cen zasypów: '+formatPln(sum.cost)+'.');
+      if(weather.kgPerDegreeDay!==null)d30Items.push('Zużycie na stopniodzień (baza 18 °C): '+weather.kgPerDegreeDay.toFixed(2)+' kg/K·d z '+weather.count+' dni z pogodą i pomiarem. Obejmuje także CWU; porównuj tylko podobne warunki.');
+      if(weather.slope!==null)d30Items.push('W badanych dniach zmiana o 1 °C wiązała się średnio z '+Math.abs(weather.slope).toFixed(2)+' kg/d '+(weather.slope<0?'mniejszym':'większym')+' spalaniem przy cieplejszym dniu. To korelacja, nie dowód sprawności.');
+      else d30Items.push('Do porównania pogody potrzeba przynajmniej 7 par pomiarów i odpowiedniej różnicy temperatur.');
     }
     d30El.innerHTML = d30Items.map(txt => `<li>${txt}</li>`).join('');
   }
@@ -2111,11 +2129,11 @@
 
     // KPI
     document.getElementById('kpiStockBags').textContent = `${Number(m.stockBags.toFixed(1))} worków`;
-    document.getElementById('kpiStockDetails').textContent = `${m.stockKg.toFixed(0)} kg | ${formatPln(m.stockPln)}`;
-    document.getElementById('kpiFullStockDetails').textContent = `Cały załadowany magazyn: ${m.totalDeliveredKg.toFixed(0)} kg | ${formatPln(m.totalDeliveredPln)}`;
+    document.getElementById('kpiStockDetails').textContent = `${m.stockKg.toFixed(0)} kg | ${m.costs.stockEstimatedKg>0?'≈ ':''}${formatPln(m.stockPln)}`;
+    document.getElementById('kpiFullStockDetails').textContent = `Zakupiono: ${m.totalDeliveredKg.toFixed(0)} kg | ${m.costs.totalDeliveredEstimatedKg>0?'≈ ':''}${formatPln(m.totalDeliveredPln)}`;
 
     document.getElementById('kpiAvgBurn').textContent = `${m.avgDailyKg.toFixed(2)} kg/dobę`;
-    document.getElementById('kpiAvgCost').textContent = `${formatPln(m.avgDailyPln)}/dobę | ${m.costPerKwh.toFixed(2)} zł/kWh`;
+    document.getElementById('kpiAvgCost').textContent = `${m.closedCycles.slice(-5).some(c=>c.costEstimatedKg>0)?'≈ ':''}${formatPln(m.avgDailyPln)}/dobę | ${m.costPerKwh.toFixed(2)} zł/kWh (cena ustawiona)`;
 
     const curWeatherEl = document.getElementById('kpiCurrentWeatherSub');
     if (m.ongoingCycle) {
@@ -2145,20 +2163,20 @@
 
     // Tabele zasypów
     const topupRows = state.feeds.filter(f => f.kind === 'topup').map(f => ({
-      ...f,status:'topup',weightKg:Number(f.bags)*m.bw,costPln:Number(f.bags)*m.bw*m.pricePerKg,avgTemp:null
+      ...f,status:'topup',weightKg:Number(f.bags)*m.bw,costPln:m.costs.byFeed.get(f.id)?.costPln??0,avgTemp:null
     }));
     const reversedCycles = [...m.cycles,...topupRows].sort((a,b)=>new Date(b.date)-new Date(a.date));
     const recentHtml = reversedCycles.slice(0, 8).map(c => `
       <tr>
         <td data-label="Data i godzina">${formatDateTime(c.date)}</td>
         <td data-label="Wsypano"><strong>${c.initialBags ?? c.bags} w.</strong> (${((c.initialBags ?? c.bags)*m.bw).toFixed(0)} kg)</td>
-        <td data-label="Wartość">${formatPln((c.initialBags??c.bags)*m.bw*m.pricePerKg)}</td>
+        <td data-label="Wartość">${fifoText(m.costs.byFeed.get(c.id))}</td>
         <td data-label="Czas trwania">${c.status === 'topup' ? '<span class="badge">Dosypka</span>' : c.status === 'ongoing'
           ? `<span class="badge badge-ongoing">⏳ Trwa (${c.durationDays.toFixed(1)} d)</span>`
           : `<span class="badge badge-done">${c.durationDays.toFixed(1)} dni</span>`}</td>
         <td data-label="Spalanie dobowe">${c.status === 'topup' ? '—' : c.status === 'ongoing' ? '<em>trwa...</em>' : `<strong>${c.dailyKg.toFixed(2)} kg/d</strong>`}</td>
         <td data-label="Śr. temperatura">${c.avgTemp !== null ? `<strong>${c.avgTemp.toFixed(1)} °C</strong>${c.weatherStats ? ' 🌦️' : ''}` : '—'}</td>
-        <td data-label="Uwagi"><span>${c.note || '—'}</span></td>
+        <td data-label="Uwagi"><span>${escapeHtml(c.note || '—')}</span></td>
       </tr>
     `).join('') || '<tr><td colspan="7" style="text-align:center; color:var(--text-muted);">Brak zarejestrowanych zasypów.</td></tr>';
     document.getElementById('recentFeedsBody').innerHTML = recentHtml;
@@ -2168,13 +2186,13 @@
         <td data-label="Data i godzina">${formatDateTime(c.date)}</td>
         <td data-label="Worki">${c.initialBags ?? c.bags} w.</td>
         <td data-label="Waga">${((c.initialBags ?? c.bags)*m.bw).toFixed(0)} kg</td>
-        <td data-label="Koszt">${formatPln((c.initialBags??c.bags)*m.bw*m.pricePerKg)}</td>
+        <td data-label="Koszt">${fifoText(m.costs.byFeed.get(c.id))}</td>
         <td data-label="Okres">${c.status === 'topup' ? '<span class="badge">Dosypka</span>' : c.status === 'ongoing'
           ? `<span class="badge badge-ongoing">⏳ Trwa (${c.durationDays.toFixed(1)} d)</span>`
           : `${c.durationDays.toFixed(2)} dni`}</td>
         <td data-label="Spalanie">${c.status !== 'closed' ? '—' : `<strong>${c.dailyKg.toFixed(2)} kg/d</strong>`}</td>
         <td data-label="Temperatura">${c.avgTemp !== null ? `<strong>${c.avgTemp.toFixed(1)} °C</strong>${c.weatherStats ? ' 🌦️' : ''}` : '—'}</td>
-        <td data-label="Notatka"><span>${c.note || '—'}</span></td>
+        <td data-label="Notatka"><span>${escapeHtml(c.note || '—')}</span></td>
         <td data-label="Akcje" style="white-space:nowrap; gap:6px;">
           <button class="btn btn-outline btn-sm" onclick="openEditModal('feed', ${c.id})">✏️ Edytuj</button>
           <button class="btn btn-danger" onclick="deleteFeed(${c.id})">Usuń</button>
@@ -2191,8 +2209,8 @@
           <td data-label="Data">${d.date}</td>
           <td data-label="Worki">${d.bags} worków</td>
           <td data-label="Waga">${w.toFixed(0)} kg</td>
-          <td data-label="Wartość">${formatPln(w * m.pricePerKg)}</td>
-          <td data-label="Opis">${d.note || '—'}</td>
+          <td data-label="Wartość">${fifoText(m.costs.byDelivery.get(d.id))}<br><small>${d.pricePerTon==null?'brak zapisanej ceny':formatPln(d.pricePerTon)+' / t'}</small></td>
+          <td data-label="Opis">${escapeHtml(d.note || '—')}</td>
           <td data-label="Akcje" style="white-space:nowrap; gap:6px;">
             <button class="btn btn-outline btn-sm" onclick="openEditModal('delivery', ${d.id})">✏️ Edytuj</button>
             <button class="btn btn-danger" onclick="deleteDelivery(${d.id})">Usuń</button>
@@ -2206,11 +2224,11 @@
     const prHtml = state.presets.map(p => `
       <tr>
         <td data-label="Status">${p.active ? '<span class="badge badge-active">AKTYWNY</span>' : `<button class="btn btn-outline btn-sm" onclick="activatePreset(${p.id})">Ustaw</button>`}</td>
-        <td data-label="Profil"><strong>${p.name}</strong></td>
+        <td data-label="Profil"><strong>${escapeHtml(p.name)}</strong></td>
         <td data-label="Podawanie / Przerwa">${p.feedTime}% / ${p.pauseTime}s</td>
         <td data-label="Nadmuch">${p.fan}%</td>
         <td data-label="Temp. kotła">${p.temp} °C</td>
-        <td data-label="Uwagi">${p.notes || '—'}</td>
+        <td data-label="Uwagi">${escapeHtml(p.notes || '—')}</td>
         <td data-label="Akcja"><button class="btn btn-danger" onclick="deletePreset(${p.id})">Usuń</button></td>
       </tr>
     `).join('');
@@ -2244,13 +2262,15 @@
     const fmt = n => new Intl.NumberFormat('pl-PL',{maximumFractionDigits:1}).format(n);
     document.getElementById('feedSubmit').textContent = topup ? '➕ Zapisz dosypkę' : '🔥 Zatwierdź zasyp podajnika';
     if (!topup) {
-      preview.textContent = `Zasyp: ${fmt(kg)} kg (${formatPln(kg * pricePerKg)})`;
+      const valuation=KotlowniaFuelCosts.preview(getCalculatedMetrics().costs,kg);
+      preview.textContent = `Zasyp: ${fmt(kg)} kg (${fifoText(valuation)})`;
       return;
     }
     const m = metrics?.cycles ? metrics : getCalculatedMetrics();
     const at = new Date(document.getElementById('feedDate').value).getTime();
     const cycle = [...m.cycles].reverse().find(c=>new Date(c.date).getTime()<=at);
-    const stock = (cycle===m.ongoingCycle ? window.currentHopperCorrection?.(m,at) : null)
+    const stock = (cycle===m.ongoingCycle && Math.abs(Date.now()-at)<120000 ? window.currentSharedHopper?.() : null)
+      ?? (cycle===m.ongoingCycle ? window.currentHopperCorrection?.(m,at) : null)
       ?? (cycle===m.ongoingCycle && Math.abs(Date.now()-at)<120000 ? window.currentEnergyReserve?.(m) : null)
       ?? KotlowniaLedger.estimate(cycle,bw,m.avgDailyKg,at);
     preview.textContent = stock ? `Szacunek: ${fmt(stock.kg)} kg + ${fmt(kg)} kg = ${fmt(stock.kg+kg)} kg`
@@ -2267,6 +2287,7 @@
     document.getElementById('editType').value = type;
     document.getElementById('editId').value = id;
 
+    document.getElementById('editPriceGroup').style.display=type==='delivery'?'flex':'none';
     if (type === 'feed') {
       const item = state.feeds.find(f => f.id === id);
       if (!item) return;
@@ -2289,6 +2310,7 @@
 
       document.getElementById('editBags').value = item.bags;
       document.getElementById('editDateOnly').value = item.date.slice(0, 10);
+      document.getElementById('editPrice').value = item.pricePerTon??'';
       document.getElementById('editNote').value = item.note || '';
     }
 
@@ -2327,6 +2349,7 @@
           ...state.deliveries[idx],
           bags,
           date: document.getElementById('editDateOnly').value,
+          pricePerTon:KotlowniaFuelCosts.normalizePrice(document.getElementById('editPrice').value),
           note
         };
       }
@@ -2356,6 +2379,7 @@
     if (kind==='topup' && !state.feeds.some(f=>f.kind!=='topup' && new Date(f.date).getTime()<=at))
       return showToast('Do dosypki potrzebny jest wcześniejszy zapis zasypu.',true);
 
+    const priorShared=window.currentSharedHopper?.();
     state.feeds.push({
       id: Date.now(),
       bags,
@@ -2372,24 +2396,34 @@
     if(kind==='topup') document.getElementById('feedBags').value='';
     setDefaultFormDates();
     updateFeedPreview();
+    window.dispatchEvent(new CustomEvent('kotlownia:hopper-change',{detail:{kind,kg:bags*(Number(state.settings.bagWeight)||25),at,priorShared}}));
     showToast(kind==='topup' ? `Zapisano dosypkę: +${bags} w.` : `Zapisano zasyp: ${bags} w.`);
   });
 
+  document.getElementById('quickTopup').addEventListener('click',()=>{
+    const bw=Number(state.settings.bagWeight)||25;
+    if(!getCalculatedMetrics().ongoingCycle)return showToast('Najpierw zapisz pierwszy pełny zasyp.',true);
+    document.getElementById('feedKind').value='topup';document.getElementById('feedBags').value=String(Number((25/bw).toFixed(2)));setDefaultFormDates();updateFeedPreview();
+    document.getElementById('feedForm').scrollIntoView({block:'center',behavior:'smooth'});
+    showToast('Przygotowano dosypkę 25 kg. Potwierdź zapis.');
+  });
   document.getElementById('deliveryForm').addEventListener('submit', e => {
     e.preventDefault();
     const bags = Number(document.getElementById('delBags').value);
     const date = document.getElementById('delDate').value;
     const note = document.getElementById('delNote').value.trim();
-    if (!bags || bags <= 0 || !date) return;
+    if (!Number.isFinite(bags) || bags <= 0 || !date || new Date(date+'T00:00:00').getTime()>Date.now()+60000) return showToast('Podaj poprawną liczbę worków i datę.',true);
 
     state.deliveries.push({
       id: Date.now(),
       bags,
       date,
+      pricePerTon:KotlowniaFuelCosts.normalizePrice(document.getElementById('delPrice').value),
       note
     });
     saveState();
     renderAll();
+    document.getElementById('delPrice').value='';
     document.getElementById('delBags').value = '';
     document.getElementById('delNote').value = '';
     showToast(`Dodano dostawę: ${bags} worków`);
@@ -2465,6 +2499,12 @@
   // ==========================================
   // WYKRESY CHART.JS
   // ==========================================
+  window.applyKotlowniaCalibration=ratio=>{if(!Number.isFinite(ratio)||ratio<1||ratio>1000)return false;state.settings.energyKgPerKwh=Number(ratio.toFixed(3));saveState();renderAll();return true;};
+  window.measurementCostForDate=(date,m=getCalculatedMetrics())=>{
+    const cycle=[...m.cycles].reverse().find(c=>c.date?.slice(0,10)<=date&&(!c.endDate||c.endDate.slice(0,10)>=date));
+    return cycle&&cycle.weightKg>0?cycle.costPln/cycle.weightKg:m.pricePerKg;
+  };
+  window.updateMeasurementChart=()=>{const m=getCalculatedMetrics();renderCharts(m);generateAIInsights(m);};
   function renderCharts(m) {
     const commonGrid = { color: 'rgba(148, 163, 184, 0.12)' };
     const commonTicks = { color: '#94a3b8' };
@@ -2595,14 +2635,11 @@
       }
     });
 
-    const last30Labels = [];
-    const last30Vals = [];
-    const last30Temps = [];
-    for (let i = 29; i >= 0; i--) {
-      const d = new Date(Date.now() - i * 24 * 60 * 60 * 1000);
-      const key = d.toISOString().slice(0, 10);
-      last30Labels.push(d.toLocaleDateString('pl-PL', { day: '2-digit', month: '2-digit' }));
-      last30Vals.push(Number((m.dailyMap[key] || 0).toFixed(2)));
+    const last30Labels=[],last30Vals=[],last30Temps=[];
+    const measuredByDay=new Map((window.kotlowniaMeasurementHistory?.days||[]).map(r=>[r.date,r.kg]));
+    for (const key of KotlowniaInsights.dates(30)) {
+      last30Labels.push(key.slice(8,10)+'.'+key.slice(5,7));
+      const val=measuredByDay.get(key);last30Vals.push(Number.isFinite(val)?Number(val.toFixed(2)):null);
       last30Temps.push(dw[key] && typeof dw[key].mean === 'number' ? dw[key].mean : null);
     }
 
@@ -2613,7 +2650,7 @@
         datasets: [
           {
             type: 'bar',
-            label: 'Spalanie dzienne (kg)',
+            label: 'Podajnik – szacunek z pomiaru (kg)',
             data: last30Vals,
             backgroundColor: 'rgba(249, 115, 22, 0.75)',
             borderRadius: 4,
@@ -2658,7 +2695,8 @@
       const kg=Number(f.bags)*m.bw;
       return {
         ID:f.id, Data_Godzina:f.date, Worki:f.bags, Waga_kg:kg,
-        Koszt_PLN:Number((kg*m.pricePerKg).toFixed(2)),
+        Koszt_PLN:Number((m.costs.byFeed.get(f.id)?.costPln??0).toFixed(2)),
+        Koszt_szacunkowy:m.costs.byFeed.get(f.id)?.estimatedKg>0?'TAK':'NIE',
         Typ:f.kind==='topup'?'Dosypka':'Zasyp',
         Status:f.kind==='topup'?'Dosypka':c?.status==='ongoing'?'Trwa':'Rozliczony',
         Czas_trwania_dni:c?Number(c.durationDays.toFixed(2)):'',
@@ -2672,6 +2710,7 @@
       Data: d.date,
       Worki: d.bags,
       Waga_kg: d.bags * m.bw,
+      Cena_PLN_t: d.pricePerTon??'',
       Opis: d.note || ''
     }));
 
@@ -2775,6 +2814,7 @@
             id: r.ID || Date.now() + idx,
             date: r.Data,
             bags: Number(r.Worki),
+            pricePerTon:KotlowniaFuelCosts.normalizePrice(r.Cena_PLN_t),
             note: r.Opis || ''
           }));
         }
@@ -2824,6 +2864,7 @@
   }
 
   function loadExampleData() {
+    if(!confirm('Zastąpić bieżące wpisy danymi testowymi w tej przeglądarce? Najpierw wykonaj kopię.'))return;
     state = buildInitialDemoState();
     saveState();
     renderAll();
@@ -2966,7 +3007,8 @@
 
 })();
 </script>
-<script type="module" src="./gniazdko-panel.js?v=feeder-week-1"></script>
+<script type="module" src="./gniazdko-dashboard.js?v=20261225-1"></script>
+<script type="module">import {mountKotlowniaBackup} from "./kotlownia-backup.js?v=1"; mountKotlowniaBackup(document.getElementById("kotlowniaBackup"));</script>
 </body>
 </html>
 
