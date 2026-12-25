@@ -251,7 +251,7 @@ window.addEventListener('kotlownia:hopper-change',async event=>{
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)readSharedHopper(true);});
 window.addEventListener('online',()=>readSharedHopper(true));
 window.addEventListener('kotlownia:grant',()=>readSharedHopper(true));
-setInterval(()=>{if(!document.hidden)readSharedHopper(true);},120000);
+setInterval(()=>{if(!document.hidden&&validGrant(getGrant()))readSharedHopper(true);},60000);
 
 const calibrationKey='kotlownia.calibration.v1';
 let calibrationResult=null;
@@ -436,12 +436,11 @@ byId('gniazdoImportForm').addEventListener('submit',async e=>{
   finally{button.disabled=false;}
 });
 window.addEventListener('kotlownia:metrics',event=>{renderToday(event.detail);refreshEnergy(event.detail);});
-window.addEventListener('kotlownia:grant',()=>{refreshEnergy(undefined,true);refreshFeederWeek(true);readSharedHopper(true);redraw();});
-window.addEventListener('online',()=>{refreshEnergy(undefined,true);refreshFeederWeek(true);readSharedHopper(true);});
+window.addEventListener('kotlownia:grant',()=>{refreshEnergy(undefined,true);refreshFeederWeek(true);redraw();});
+window.addEventListener('online',()=>{refreshEnergy(undefined,true);refreshFeederWeek(true);});
 byId('gnSyncRefresh').addEventListener('click',()=>{refreshEnergy(undefined,true);refreshFeederWeek(true);readSharedHopper(true);});
 setInterval(()=>{if(!document.hidden){refreshEnergy();refreshFeederWeek();}},5*60000);
-setInterval(()=>{if(!document.hidden&&validGrant(getGrant()))readSharedHopper(true);},60000);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden){refreshFeederWeek();readSharedHopper(true);}});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshFeederWeek();});
 window.addEventListener('storage',event=>{
   if(event.key===correctionKey){redraw();window.updateFeedPreview?.();return;}
   if(event.key!==dataKey)return;
