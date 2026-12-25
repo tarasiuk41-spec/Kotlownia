@@ -638,6 +638,9 @@
     #tab-dashboard .dash-details,#tab-dashboard #hopperCorrection,#tab-dashboard #gniazdoImport{border:1px solid var(--border);border-radius:10px;background:var(--bg-input);padding:10px 12px;margin-top:10px;min-width:0}
     #tab-dashboard .dash-details summary,#tab-dashboard #hopperCorrection summary,#tab-dashboard #gniazdoImport summary{cursor:pointer;font-weight:650;font-size:.88rem;min-height:24px;line-height:1.4}
     #tab-dashboard .dash-details-body{padding-top:12px}
+    #tab-dashboard .dash-details-body .form-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+    body.view-android #tab-dashboard .dash-details-body .form-grid{grid-template-columns:minmax(0,1fr)}
+    @media(max-width:680px){#tab-dashboard .dash-details-body .form-grid{grid-template-columns:minmax(0,1fr)}}
     #tab-dashboard .dash-details-body .period-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
     #tab-dashboard #hopperCorrection .form-grid{margin-bottom:0}
     #tab-dashboard .dash-details-body .period-box{min-width:0;overflow-wrap:anywhere}
