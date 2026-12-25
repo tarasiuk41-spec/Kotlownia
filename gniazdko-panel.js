@@ -175,7 +175,7 @@ function renderToday(metrics){
       :energyNote);
   byId('todayHopper').textContent=stock?fmt.format(stock.kg)+' kg':'—';
   widgetCurrent=stock&&activeCycle(metrics)&&Number.isFinite(stock.kg)&&stock.kg>=0
-    ?{kg:Number(fmt.format(stock.kg).replace(/[\s\u00a0\u202f]/g,'').replace(',','.')),source:manual?'manual':measured?'energy':'history'}
+    ?{kg:Number(fmt.format(stock.kg).replace(/[\s\u00a0\u202f]/g,'').replace(',','.')),source:manual?'manual':measured?'energy':'history',days:Number.isFinite(stock.days)&&stock.days>=0&&stock.days<=3650?Number(fmt.format(stock.days).replace(/[\s\u00a0\u202f]/g,'').replace(',','.')):null}
     :null;
   publishWidgetHopper();
 
