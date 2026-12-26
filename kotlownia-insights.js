@@ -31,6 +31,38 @@
     for(const row of valid){const p=priceForDate?.(row.date);if(number(p)&&p>=0){cost+=row.kg*p;priced++;}}
     return {count:valid.length,days,total:valid.length?total:null,average:valid.length?total/valid.length:null,cost:valid.length&&priced===valid.length?cost:null};
   }
+  // Match exactly one calendar day, never substitute a model or interpolate a gap.
+  function reportRows(history,weather,calendarDates,priceForDate){
+    const map=new Map();
+    for(const row of history?.days||[]){
+      if(map.has(row.date))map.set(row.date,null);
+      else map.set(row.date,row);
+    }
+    return calendarDates.map(date=>{
+      const row=map.get(date);
+      const kg=number(row?.kg)&&row.kg>=0?row.kg:null;
+      const price=priceForDate?.(date);
+      const temp=weather?.[date]?.mean;
+      return {date,kg,temp:number(temp)?temp:null,cost:kg===null?null:kg===0?0:number(price)&&price>=0?kg*price:null};
+    });
+  }
+  function reportMeasuredMonths(rows,today){
+    const map=new Map();
+    for(const row of rows){
+      const month=row.date.slice(0,7);
+      if(!map.has(month)){
+        const [year,m]=month.split('-').map(Number);
+        const days=new Date(Date.UTC(year,m,0)).getUTCDate();
+        map.set(month,{month,expected:month===today.slice(0,7)?Number(today.slice(8,10))-1:days,days:0,priced:0,kg:0,cost:0});
+      }
+      const entry=map.get(month);
+      if(number(row.kg)&&row.kg>=0){
+        entry.kg+=row.kg;entry.days++;
+        if(number(row.cost)&&row.cost>=0){entry.cost+=row.cost;entry.priced++;}
+      }
+    }
+    return [...map.values()].sort((a,b)=>a.month.localeCompare(b.month)).map(r=>({...r,kg:r.days?r.kg:null,cost:r.days&&r.days===r.priced?r.cost:null}));
+  }
   function weatherComparison(history,weather,base=18){
     const paired=(history?.days||[]).flatMap(r=>{
       const temp=weather?.[r.date]?.mean;
@@ -49,5 +81,5 @@
     const consumed=startKg+addedKg-endKg,ratio=consumed/kwh;
     return consumed>0&&number(ratio)&&ratio>=1&&ratio<=1000?{consumed,ratio,kwh,addedKg}:null;
   }
-  root.KotlowniaInsights={dates,parseHistory,sliceSummary,weatherComparison,calibration};
+  root.KotlowniaInsights={dates,parseHistory,sliceSummary,reportRows,reportMeasuredMonths,weatherComparison,calibration};
 })(typeof window==='undefined'?globalThis:window);

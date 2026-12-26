@@ -1,0 +1,31 @@
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+const js=await readFile(new URL('../kotlownia-insights.js',import.meta.url),'utf8');
+const api=new Function(js+';return globalThis.KotlowniaInsights')();
+const dates=api.dates(4,Date.parse('2026-01-02T00:05:00+01:00'));
+assert.deepEqual(dates,['2025-12-29','2025-12-30','2025-12-31','2026-01-01']);
+const history={days:[{date:dates[0],kg:10},{date:dates[1],kg:null},{date:dates[2],kg:0},{date:dates[3],kg:5}]};
+const weather={[dates[0]]:{mean:-3},[dates[1]]:{mean:0},[dates[3]]:{mean:5}};
+const rows=api.reportRows(history,weather,dates,d=>d===dates[3]?null:2);
+assert.deepEqual(rows.map(r=>[r.kg,r.temp,r.cost]),[[10,-3,20],[null,0,null],[0,null,0],[5,5,null]]);
+assert.deepEqual(api.reportMeasuredMonths(rows,'2026-01-02').map(m=>[m.month,m.expected,m.days,m.kg,m.cost]),[['2025-12',31,2,10,20],['2026-01',1,1,5,null]]);
+assert.equal(api.reportRows({days:[{date:dates[0],kg:10},{date:dates[0],kg:20}]},{},[dates[0]],()=>1)[0].kg,null);
+assert.deepEqual(api.reportMeasuredMonths(api.reportRows(null,{},dates,()=>1),'2026-01-02').map(m=>[m.kg,m.cost]),[[null,null],[null,null]]);
+const html=await readFile(new URL('../index.html',import.meta.url),'utf8');
+const chart=html.slice(html.indexOf('  const reportSelection='),html.indexOf("  for(const key of ['days','daily','month','monthsource','cycle'])"));
+const makeUI=new Function('KotlowniaInsights','KotlowniaFuelCosts','state','window','document','getComputedStyle','Chart','charts',chart+';return {reportSelection,renderCharts,reportPairedConfig};');
+const els=new Map(),doc={body:{},getElementById:id=>{if(!els.has(id))els.set(id,{style:{},classList:{contains:()=>true}});return els.get(id)}};
+const nowDate=api.dates(1)[0];
+const live={days:[{date:nowDate,kg:5}]};
+const charts={};
+const ui=makeUI(api,{normalizePrice:x=>Number(x)},{settings:{pricePerTon:2000},dailyWeather:{[nowDate]:{mean:-4}}},{kotlowniaMeasurementHistory:live},doc,()=>({getPropertyValue:()=>''}),function(el,cfg){this.config=cfg;this.destroy=()=>{}},charts);
+const cfg=ui.reportPairedConfig(rows,{accent:'orange',blue:'blue',grid:'gray',text:'white',green:'green',muted:'gray'});
+assert.deepEqual(cfg.data.datasets.map(d=>d.data),[[10,null,null,5],[-3,null,null,5]]);
+assert.equal(cfg.data.datasets[1].spanGaps,false);
+for(const daily of ['kg','cost','temp','weather','paired'])for(const source of ['meter','model']){
+  ui.reportSelection.daily=daily;ui.reportSelection.monthsource=source;
+  ui.renderCharts({cycles:[],closedCycles:[],dailyMap:{},dailyCostMap:{}});
+  assert.ok(charts.daily30);
+  assert.match(els.get('reportDailyTable').innerHTML,/<tr>/);
+}
+console.log('PASS: calendar boundaries, exact day joins, zero vs missing, coverage, cost, model isolation, all chart modes');

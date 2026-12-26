@@ -15,7 +15,7 @@
   <!-- Chart.js & SheetJS CDN -->
   <script src="./hopper-ledger.js?v=dosypki-1"></script>
   <script src="./fuel-cost-ledger.js?v=1"></script>
-  <script src="./kotlownia-insights.js?v=1"></script>
+  <script src="./kotlownia-insights.js?v=2"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js" integrity="sha384-JUh163oCRItcbPme8pYnROHQMC6fNKTBWtRG3I3I0erJkzNgL7uxKlNwcrcFKeqF" crossorigin="anonymous"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" integrity="sha384-vtjasyidUo0kW94K5MXDXntzOJpQgBKXmE7e2Ga4LG0skTTLeBi97eFAXsqewJjw" crossorigin="anonymous"></script>
 
@@ -675,6 +675,13 @@
     #tab-charts .report-kpis dd{margin-top:5px;font-size:clamp(1.02rem,2.1vw,1.45rem);font-weight:750;line-height:1.2;overflow-wrap:anywhere}
     #tab-charts .report-kpis-two{grid-template-columns:repeat(2,minmax(0,1fr))}
     #tab-charts .report-kpis-two dd{font-size:1.1rem}
+    #tab-charts .report-data{margin-top:12px;border-top:1px solid var(--border);padding-top:10px;font-size:.86rem;color:var(--text-main)}
+    #tab-charts .report-data summary{cursor:pointer;color:var(--text-muted);font-weight:600}
+    #tab-charts .report-table-wrap{overflow-x:auto;margin-top:8px;max-height:300px;overflow-y:auto}
+    #tab-charts .report-table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;white-space:nowrap}
+    #tab-charts .report-table th,#tab-charts .report-table td{text-align:right;padding:8px;border-bottom:1px solid var(--border)}
+    #tab-charts .report-table th:first-child,#tab-charts .report-table td:first-child{text-align:left}
+    #tab-charts .report-table th{position:sticky;top:0;background:var(--bg-input)}
     #tab-charts .report-metric-line{border-top:1px solid var(--border);padding-top:12px;margin-top:12px}
     #tab-charts .chart-box{position:relative;width:100%;height:265px;margin:12px 0;min-width:0}
     #tab-charts .report-main-chart{height:320px}
@@ -1338,7 +1345,7 @@
       <dl class="report-kpis">
         <div><dt>Spalono</dt><dd id="reportTotal">—</dd></div>
         <div><dt>Średnio na dobę</dt><dd id="reportAverage">—</dd></div>
-        <div><dt>Koszt orientacyjny</dt><dd id="reportCost">—</dd></div>
+        <div><dt>Koszt opału · szacunek</dt><dd id="reportCost">—</dd></div>
         <div><dt>Dni z pomiarem</dt><dd id="reportCoverage">—</dd></div>
       </dl>
       <div class="report-metric-line">
@@ -1346,7 +1353,8 @@
           <button type="button" class="chart-choice active" data-report-daily="kg" aria-pressed="true">Spalanie (kg)</button>
           <button type="button" class="chart-choice" data-report-daily="cost" aria-pressed="false">Koszt (zł)</button>
           <button type="button" class="chart-choice" data-report-daily="temp" aria-pressed="false">Temperatura (°C)</button>
-          <button type="button" class="chart-choice" data-report-daily="weather" aria-pressed="false">Pogoda a spalanie</button>
+          <button type="button" class="chart-choice" data-report-daily="weather" aria-pressed="false">Zależność °C / kg</button>
+          <button type="button" class="chart-choice" data-report-daily="paired" aria-pressed="false">Spalanie + pogoda</button>
         </div>
       </div>
       <div class="chart-box report-main-chart">
@@ -1354,24 +1362,26 @@
         <p id="reportDailyEmpty" class="chart-empty" hidden></p>
       </div>
       <p id="reportDailyDetail" class="chart-caption" aria-live="polite"></p>
-      <p class="chart-caption">Brak pomiaru pozostaje pusty, a nie równy zero. Kliknij słupek lub punkt, aby zobaczyć dokładną wartość.</p>
+      <p class="chart-caption">Brak pomiaru pozostaje pusty, a nie równy zero. Koszt opału jest szacunkiem według cen dostaw lub ustawień; nie zawiera prądu.</p>
+      <details class="report-data"><summary>Tabela dni · spalanie, temperatura i koszt opału</summary><div class="report-table-wrap"><table class="report-table"><thead><tr><th>Data</th><th>kg</th><th>°C</th><th>≈ zł</th></tr></thead><tbody id="reportDailyTable"></tbody></table></div></details>
     </div>
 
     <div class="report-secondary">
       <div class="card chart-section">
         <div class="chart-heading">
-          <div><p class="chart-eyebrow">02 · HISTORIA ZASYPÓW</p><h2>Zużycie miesięczne</h2></div>
+          <div><p class="chart-eyebrow">02 · DANE MIESIĘCZNE</p><h2>Zużycie miesięczne</h2></div>
           <div class="chart-controls" role="group" aria-label="Dane miesięczne">
             <button type="button" class="chart-choice active" data-report-month="kg" aria-pressed="true">kg</button>
             <button type="button" class="chart-choice" data-report-month="cost" aria-pressed="false">zł</button>
           </div>
         </div>
-        <p class="chart-caption">Model z rozliczonych cykli. Nie obejmuje nierozliczonego zasypu.</p>
+        <div class="chart-controls" role="group" aria-label="Źródło danych miesięcznych"><button type="button" class="chart-choice active" data-report-monthsource="meter" aria-pressed="true">Licznik</button><button type="button" class="chart-choice" data-report-monthsource="model" aria-pressed="false">Model zasypów</button></div>
+        <p class="chart-caption" id="reportMonthSource">Pomiar z podajnika · ostatnie 30 zakończonych dni.</p>
         <dl class="report-kpis report-kpis-two">
-          <div><dt>Zużycie w tym miesiącu</dt><dd id="reportMonthKg">—</dd></div>
-          <div><dt>Koszt rozliczony</dt><dd id="reportMonthCost">—</dd></div>
+          <div><dt id="reportMonthKgLabel">Zużycie w tym miesiącu</dt><dd id="reportMonthKg">—</dd></div>
+          <div><dt>Koszt opału · szacunek</dt><dd id="reportMonthCost">—</dd></div>
         </dl>
-        <div class="chart-box"><canvas id="chartMonthly" role="img" aria-label="Zużycie miesięczne na podstawie rozliczeń"></canvas><p class="chart-empty" id="reportMonthEmpty" hidden></p></div>
+        <div class="chart-box"><canvas id="chartMonthly" role="img" aria-label="Zużycie miesięczne według wybranego źródła"></canvas><p class="chart-empty" id="reportMonthEmpty" hidden></p></div>
         <p id="reportMonthDetail" class="chart-caption"></p>
       </div>
       <div class="card chart-section">
@@ -1843,12 +1853,11 @@
   }
 
   async function syncHistoricalWeatherForCycles(manualTrigger = false) {
-    if (!state.feeds || state.feeds.length === 0) return;
     const lat = parseCoord(state.settings.lat, 52.9906);
     const lon = parseCoord(state.settings.lon, 22.8853);
-    const sorted = [...state.feeds].sort((a, b) => new Date(a.date) - new Date(b.date));
-    const startStr = sorted[0].date.slice(0, 10);
-    const todayStr = new Date().toISOString().slice(0, 10);
+    const sorted = [...(state.feeds||[])].sort((a, b) => new Date(a.date) - new Date(b.date));
+    const startStr = sorted[0]?.date?.slice(0,10) || KotlowniaInsights.dates(30)[0];
+    const todayStr = new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Warsaw',dateStyle:'short'}).format(new Date());
 
     if (!state.dailyWeather) state.dailyWeather = {};
 
@@ -2510,7 +2519,7 @@
   };
   window.updateMeasurementChart=()=>renderCharts(getCalculatedMetrics());
   // Wykresy i statystyki. Pomiar i model nie są mieszane.
-  const reportSelection={days:7,daily:'kg',month:'kg',cycle:'kg'};
+  const reportSelection={days:7,daily:'kg',month:'kg',monthsource:'meter',cycle:'kg'};
   const reportNumber=(v,digits=1)=>Number.isFinite(v)?v.toLocaleString('pl-PL',{minimumFractionDigits:digits,maximumFractionDigits:digits}):'—';
   const reportValue=(v,unit,digits=1)=>Number.isFinite(v)?reportNumber(v,digits)+' '+unit:'—';
   const reportText=(id,text)=>{document.getElementById(id).textContent=text;};
@@ -2521,15 +2530,14 @@
     const total=valid.reduce((sum,v)=>sum+v,0);
     return {count:valid.length,total:valid.length?total:null,mean:valid.length?total/valid.length:null,min:valid.length?Math.min(...valid):null,max:valid.length?Math.max(...valid):null};
   }
+  function reportPrice(date,m){
+    const cycle=[...m.cycles].reverse().find(c=>c.date?.slice(0,10)<=date&&(!c.endDate||c.endDate.slice(0,10)>=date));
+    const fallback=KotlowniaFuelCosts.normalizePrice(state.settings.pricePerTon);
+    if(cycle?.weightKg>0&&!(cycle.costEstimatedKg>0&&fallback===null))return cycle.costPln/cycle.weightKg;
+    return fallback===null?null:fallback/1000;
+  }
   function reportDailyRows(history,weather,dates,priceForDate) {
-    const map=new Map((history?.days||[]).map(row=>[row.date,row.kg]));
-    return dates.map(date=>{
-      const kg=map.get(date);
-      const measured=reportFinite(kg)&&kg>=0?kg:null;
-      const price=priceForDate(date);
-      const temp=weather?.[date]?.mean;
-      return {date,kg:measured,cost:measured!==null&&reportFinite(price)&&price>=0?measured*price:null,temp:reportFinite(temp)?temp:null};
-    });
+    return KotlowniaInsights.reportRows(history,weather,dates,priceForDate);
   }
   function reportMonths(m) {
     const map=new Map();
@@ -2588,17 +2596,34 @@
       }
     };
   }
+  function reportPairedConfig(rows,palette){
+    const matched=r=>r.kg!==null&&r.temp!==null;
+    const cfg=reportConfig({labels:rows.map(r=>reportShort(r.date)),values:rows.map(r=>matched(r)?r.kg:null),label:'Spalanie',unit:'kg',color:palette.accent,palette});
+    cfg.data.datasets[0].yAxisID='y';
+    cfg.data.datasets.push({type:'line',label:'Temperatura',yAxisID:'temp',data:rows.map(r=>matched(r)?r.temp:null),borderColor:palette.blue,backgroundColor:palette.blue,pointRadius:3,borderWidth:2,spanGaps:false,tension:0,order:-1});
+    cfg.options.scales.temp={position:'right',beginAtZero:false,ticks:{color:palette.blue,maxTicksLimit:7},grid:{drawOnChartArea:false},title:{display:true,text:'°C',color:palette.blue}};
+    cfg.options.plugins.legend.display=true;
+    cfg.options.plugins.tooltip.callbacks.label=item=>item.datasetIndex===0?' Spalanie: '+reportValue(item.parsed.y,'kg',2):' Temperatura: '+reportValue(item.parsed.y,'°C');
+    return cfg;
+  }
   function renderCharts(m) {
     const dates=KotlowniaInsights.dates(reportSelection.days);
-    const rows=reportDailyRows(window.kotlowniaMeasurementHistory,state.dailyWeather,dates,date=>window.measurementCostForDate(date,m));
+    const history=window.kotlowniaMeasurementHistory;
+    const rows=reportDailyRows(history,state.dailyWeather,dates,date=>reportPrice(date,m));
     const measured=reportStats(rows.map(r=>r.kg)),cost=reportStats(rows.map(r=>r.cost));
     reportText('reportDateRange',reportShort(dates[0])+'–'+reportShort(dates.at(-1))+' · zakończone dni · szacunek z licznika podajnika');
     reportText('reportTotal',reportValue(measured.total,'kg'));
     reportText('reportAverage',reportValue(measured.mean,'kg/d',2));
     reportText('reportCost',measured.count&&cost.count===measured.count?'≈ '+reportValue(cost.total,'zł',2):'—');
     reportText('reportCoverage',measured.count+' / '+dates.length);
-    const months=reportMonths(m),currentMonth=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Warsaw',year:'numeric',month:'2-digit'}).format(new Date());
+    const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Warsaw',dateStyle:'short'}).format(new Date());
+    const currentMonth=today.slice(0,7),meterMonth=reportSelection.monthsource==='meter';
+    const monthRows=reportDailyRows(history,state.dailyWeather,KotlowniaInsights.dates(30),date=>reportPrice(date,m));
+    const months=meterMonth?KotlowniaInsights.reportMeasuredMonths(monthRows,today):reportMonths(m);
     const month=months.find(r=>r.month===currentMonth);
+    reportText('reportMonthSource',meterMonth?'Licznik · do 30 zakończonych dni. Sumy tylko z odczytów, bez uzupełniania braków.':'Model rozliczonych zasypów · szacunek, bez trwającego cyklu.');
+    reportText('reportMonthKgLabel',meterMonth?'Zużycie z odczytów w tym miesiącu':'Zużycie modelowe w tym miesiącu');
+    document.getElementById('reportDailyTable').innerHTML=rows.map(r=>'<tr><td>'+r.date+'</td><td>'+reportNumber(r.kg,2)+'</td><td>'+reportNumber(r.temp,1)+'</td><td>'+reportNumber(r.cost,2)+'</td></tr>').join('');
     reportText('reportMonthKg',reportValue(month?.kg,'kg'));
     reportText('reportMonthCost',reportFinite(month?.cost)?'≈ '+reportValue(month.cost,'zł',2):'—');
     const allCycles=(m.closedCycles||[]).filter(c=>reportFinite(c.dailyKg)&&c.dailyKg>=0);
@@ -2609,25 +2634,27 @@
     const palette=reportPalette();
     const dailyKey=reportSelection.daily;
     const unit=dailyKey==='cost'?'zł':dailyKey==='temp'?'°C':'kg';
-    const dailyLabel=dailyKey==='cost'?'Koszt szacunkowy':dailyKey==='temp'?'Średnia temperatura':'Spalanie';
+    const dailyLabel=dailyKey==='cost'?'Koszt opału · szacunek':dailyKey==='temp'?'Średnia temperatura':'Spalanie';
     const scatter=dailyKey==='weather';
-    const dailyValues=scatter?rows.filter(r=>r.kg!==null&&r.temp!==null).map(r=>({x:r.temp,y:r.kg,date:r.date})):rows.map(r=>r[dailyKey]);
+    const paired=dailyKey==='paired',matched=rows.filter(r=>r.kg!==null&&r.temp!==null);
+    const dailyValues=scatter?matched.map(r=>({x:r.temp,y:r.kg,date:r.date})):rows.map(r=>paired?(r.kg!==null&&r.temp!==null?r.kg:null):r[dailyKey]);
     const dailyStats=reportStats(dailyValues);
-    const hasDaily=scatter?dailyValues.length>0:dailyStats.count>0;
-    const dailyDetail=scatter?dailyValues.length+' dni ze spalaniem i temperaturą · oś X: temperatura, oś Y: kg':
+    const hasDaily=scatter||paired?matched.length>0:dailyStats.count>0;
+    const coverage=matched.length+'/'+dates.length+' wspólnych dni · licznik: '+measured.count+'/'+dates.length+' · pogoda: '+rows.filter(r=>r.temp!==null).length+'/'+dates.length;
+    const dailyDetail=scatter||paired?coverage+(scatter?' · oś X: °C, Y: kg':' · słupki: kg, linia: °C'):
       dailyStats.count?'Min. '+reportValue(dailyStats.min,unit,2)+'  ·  Maks. '+reportValue(dailyStats.max,unit,2)+'  ·  '+dailyStats.count+'/'+dates.length+' dni':
       'Brak danych dla wybranego okresu.';
     reportText('reportDailyDetail',dailyDetail);
     reportChart('daily30','chartDaily30','reportDailyEmpty',hasDaily,
-      dailyKey==='temp'?'Brak historii temperatur. Wybierz Odśwież pogodę.':scatter?'Brak wspólnych dni z pomiarem spalania i temperatury.':'Brak danych podajnika w tym okresie. Połącz Kotłownię z Moim Gniazdkiem na pulpicie.',
-      reportConfig({labels:dates.map(reportShort),values:dailyValues,label:dailyLabel,unit,color:dailyKey==='temp'||scatter?palette.blue:dailyKey==='cost'?palette.green:palette.accent,palette,mean:!scatter&&dailyKey==='kg'?dailyStats.mean:null,line:dailyKey==='temp',scatter,
+      dailyKey==='temp'?'Brak historii temperatur. Wybierz Odśwież pogodę.':scatter||paired?'Brak wspólnych dni z pomiarem spalania i temperatury.':'Brak danych podajnika w tym okresie. Połącz Kotłownię z Moim Gniazdkiem na pulpicie.',
+      paired?reportPairedConfig(rows,palette):reportConfig({labels:dates.map(reportShort),values:dailyValues,label:dailyLabel,unit,color:dailyKey==='temp'||scatter?palette.blue:dailyKey==='cost'?palette.green:palette.accent,palette,mean:!scatter&&dailyKey==='kg'?dailyStats.mean:null,line:dailyKey==='temp',scatter,
         extraTooltip:scatter?null:index=>{const r=rows[index];return r&&r.temp!==null&&dailyKey!=='temp'?'Temp. dobowa: '+reportValue(r.temp,'°C'):'';}}));
     const displayedMonths=months.slice(-12),monthKey=reportSelection.month,monthUnit=monthKey==='cost'?'zł':'kg';
     const monthVals=displayedMonths.map(r=>r[monthKey]);
-    reportText('reportMonthDetail',displayedMonths.length?displayedMonths.length+' mies. z rozliczonymi cyklami · możliwe niepełne miesiące':'Brak rozliczonych zasypów.');
-    reportChart('monthly','chartMonthly','reportMonthEmpty',monthVals.some(reportFinite),'Wykres pojawi się po rozliczeniu cyklu zasypowego.',
-      reportConfig({labels:displayedMonths.map(r=>r.month.slice(5,7)+'/'+r.month.slice(2,4)),values:monthVals,label:monthKey==='cost'?'Koszt szacunkowy':'Zużycie modelowe',unit:monthUnit,color:monthKey==='cost'?palette.green:palette.accent,palette,
-        extraTooltip:i=>displayedMonths[i]?.days+' dni w modelu'}));
+    reportText('reportMonthDetail',meterMonth?(month?month.days+'/'+month.expected+' zakończonych dni bieżącego miesiąca · brakujące dni nie są liczone':'Brak zakończonych dni bieżącego miesiąca.'):(displayedMonths.length?displayedMonths.length+' mies. z rozliczonymi cyklami · możliwe niepełne miesiące':'Brak rozliczonych zasypów.'));
+    reportChart('monthly','chartMonthly','reportMonthEmpty',monthVals.some(reportFinite),meterMonth?'Brak potwierdzonych odczytów podajnika.':'Wykres pojawi się po rozliczeniu cyklu zasypowego.',
+      reportConfig({labels:displayedMonths.map(r=>r.month.slice(5,7)+'/'+r.month.slice(2,4)),values:monthVals,label:monthKey==='cost'?'Koszt szacunkowy':meterMonth?'Zużycie z licznika':'Zużycie modelowe',unit:monthUnit,color:monthKey==='cost'?palette.green:palette.accent,palette,
+        extraTooltip:i=>meterMonth?displayedMonths[i]?.days+'/'+displayedMonths[i]?.expected+' zakończonych dni':displayedMonths[i]?.days+' dni w modelu'}));
     const cycleKey=reportSelection.cycle,cycleUnit=cycleKey==='cost'?'zł/d':cycleKey==='temp'?'°C':'kg/d';
     const cycleVals=recent.map(c=>cycleKey==='cost'?c.dailyPln:cycleKey==='temp'?c.avgTemp:c.dailyKg);
     const cycleLabels=recent.map(c=>reportShort(c.date.slice(0,10))+'–'+reportShort(c.endDate.slice(0,10)));
@@ -2637,7 +2664,7 @@
         mean:cycleKey==='kg'&&allCycles.length?m.avgDailyKg:null,line:cycleKey==='temp',
         extraTooltip:i=>{const c=recent[i];return c?[reportValue(c.weightKg,'kg'),reportValue(c.durationDays,'dni'),reportValue(c.avgTemp,'°C')].join(' · '):'';}}));
   }
-  for(const key of ['days','daily','month','cycle']){
+  for(const key of ['days','daily','month','monthsource','cycle']){
     document.querySelectorAll('[data-report-'+key+']').forEach(button=>{
       button.addEventListener('click',()=>{
         reportSelection[key]=key==='days'?Number(button.dataset.reportDays):button.getAttribute('data-report-'+key);
