@@ -22,10 +22,14 @@ const ui=makeUI(api,{normalizePrice:x=>Number(x)},{settings:{pricePerTon:2000},d
 const cfg=ui.reportPairedConfig(rows,{accent:'orange',blue:'blue',grid:'gray',text:'white',green:'green',muted:'gray'});
 assert.deepEqual(cfg.data.datasets.map(d=>d.data),[[10,null,null,5],[-3,null,null,5]]);
 assert.equal(cfg.data.datasets[1].spanGaps,false);
-for(const daily of ['kg','cost','temp','weather','paired'])for(const source of ['meter','model']){
+for(const daily of ['kg','cost','temp','weather','paired','bands'])for(const source of ['meter','model']){
   ui.reportSelection.daily=daily;ui.reportSelection.monthsource=source;
   ui.renderCharts({cycles:[],closedCycles:[],dailyMap:{},dailyCostMap:{}});
   assert.ok(charts.daily30);
   assert.match(els.get('reportDailyTable').innerHTML,/<tr>/);
 }
+ui.reportSelection.daily='bands';ui.renderCharts({cycles:[],closedCycles:[],dailyMap:{},dailyCostMap:{}});
+assert.equal(els.get('reportBands').hidden,false);
+assert.deepEqual(charts.daily30.config.data.datasets[0].data,[null,5,null,null,null]);
+assert.match(els.get('reportBandTable').innerHTML,/<tr>/);
 console.log('PASS: calendar boundaries, exact day joins, zero vs missing, coverage, cost, model isolation, all chart modes');

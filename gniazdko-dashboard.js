@@ -32,8 +32,10 @@ function effectiveHistory(metrics=window.getCalculatedMetrics()){
 function weekRate(){const s=api.sliceSummary(effectiveHistory(),7);return s?.count>=4&&s.average>0?s.average:null;}
 function updateHistoryDisplay(metrics=window.getCalculatedMetrics()){
   const data=effectiveHistory(metrics);window.kotlowniaMeasurementHistory=data;
-  const price=date=>window.measurementCostForDate?.(date,metrics)??metrics.pricePerKg;
+  const price=date=>window.measurementCostForDate?.(date,metrics);
   const summary=api.sliceSummary(data,7,price);
+  byId('weekFuelCost').textContent=summary?.cost!=null&&summary.count>0?money.format(summary.cost/summary.count):'-';
+  byId('weekFuelCostDetails').textContent=(summary?.count??0)+'/7 dni · szacunek; prąd nieujęty.';
   if(data){
     const from=api.dates(7)[0],to=api.dates(1)[0],short=d=>d.slice(8,10)+'.'+d.slice(5,7);
     byId('kpiFeederWeekly').textContent=summary?.average==null?'—':weekFmt.format(summary.average)+' kg/dobę';
@@ -308,24 +310,22 @@ calApply.onclick=async()=>{
 calMessage();
 
 // Dashboard-only guidance based on the same stock displayed above.
-function dashboardSnapshot({stock,authoritative,sharedFresh,forecastDays,rate,metrics,now}){
+function dashboardSnapshot({stock,authoritative,sharedFresh,forecast,rate,metrics,now}){
   const validKg=stock&&Number.isFinite(stock.kg)&&stock.kg>=0;
   const stale=!!authoritative&&!sharedFresh;
   let level='unknown',badge='Brak danych';
   if(stale){badge='Nieaktualny zapis';}
   else if(validKg){
     if(stock.kg<=5){level='urgent';badge='Pilnie dosyp';}
-    else if(stock.kg<=10){level='low';badge='Czas na dosypkę';}
+    else if(stock.kg<=15){level='low';badge='Sprawdź przed dosypką';}
     else if(sharedFresh){level='fresh';badge='Wspólny odczyt';}
     else{badge='Szacunek lokalny';}
   }
-  let depletion='Prognoza niedostępna';
-  if(stale)depletion='Najpierw potwierdź aktualny stan';
-  else if(validKg&&stock.kg<=10)depletion='Szacunek ≤ 10 kg — sprawdź i dosyp';
-  else if(validKg&&Number.isFinite(forecastDays)&&forecastDays>=0&&forecastDays<=365){
-    const untilTen=forecastDays*Math.max(0,stock.kg-10)/stock.kg;
-    const date=new Intl.DateTimeFormat('pl-PL',{timeZone:'Europe/Warsaw',day:'numeric',month:'short'}).format(now+untilTen*86400000);
-    depletion=untilTen<1?'Do 10 kg: mniej niż doba':'Dosyp ok. '+date+' (przy 10 kg)';
+  let depletion='-',basis=stale?'Nieaktualny zapis — odśwież stan.':!sharedFresh?'Potrzebny aktualny wspólny stan zasobnika.':'Potrzeba ≥ 5 z 7 zakończonych dni i dodatniego spalania.';
+  if(forecast?.due){depletion='Sprawdź teraz';basis='Szacunek ≤ 15 kg. Sprawdź poziom przed dosypką.';}
+  else if(forecast){
+    depletion=new Intl.DateTimeFormat('pl-PL',{timeZone:'Europe/Warsaw',day:'numeric',month:'short'}).format(forecast.at);
+    basis='Szacunek · '+weekFmt.format(forecast.rate)+' kg/d · '+forecast.count+'/7 dni z pomiarem'+(historyCached?' · ostatni zapis':'')+'.';
   }
   const modelRate=Number.isFinite(metrics?.avgDailyKg)&&metrics.avgDailyKg>0?metrics.avgDailyKg:null;
   const reserveRate=Number.isFinite(rate)&&rate>0?rate:modelRate;
@@ -334,7 +334,7 @@ function dashboardSnapshot({stock,authoritative,sharedFresh,forecastDays,rate,me
     const days=metrics.stockKg/reserveRate;
     warehouse=days<=3650?'≈ '+fmt.format(days)+' dni z magazynu'+(rate?'':' (model)'):'Prognoza magazynu niedostępna';
   }
-  return {level,badge,depletion,warehouse};
+  return {level,badge,depletion,basis,warehouse};
 }
 function renderDashboardSnapshot(args){
   const el=byId('dashHopperCard');if(!el)return;
@@ -342,6 +342,7 @@ function renderDashboardSnapshot(args){
   el.dataset.level=d.level;
   byId('dashHopperBadge').textContent=d.badge;
   byId('dashDepletion').textContent=d.depletion;
+  byId('dashForecastBasis').textContent=d.basis;
   byId('dashWarehouseDays').textContent=d.warehouse;
 }
 
@@ -378,10 +379,9 @@ function renderToday(metrics){
   widgetHopperStatus.textContent=sharedWarning||(!authoritative&&validGrant(getGrant())?'Ustaw aktualny stan korektą, aby rozpocząć wspólny odczyt.':'');
   byId('todayHopper').textContent=stock?fmt.format(stock.kg)+' kg'+(authoritative&&!sharedFresh?' *':''):'—';
   const rate=weekRate();
-  const forecastDays=!stock?null:authoritative?(!sharedFresh?null:(stock.days??(rate?stock.kg/rate:null))):(rate?stock.kg/rate:stock.days??null);
-  byId('todayHopperDays').textContent=Number.isFinite(forecastDays)?fmt.format(forecastDays)+' dni':'—';
-  renderDashboardSnapshot({stock,authoritative,sharedFresh,forecastDays,rate,metrics,now});
-  byId('todayHopperDays').title=rate?'Prognoza według pomiarów z ostatnich 7 zakończonych dni.':'Prognoza zapasowa według zamkniętych cykli; brak dostatecznej historii podajnika.';
+  const forecast=api.refillForecast({kg:stock?.kg,sharedFresh,history:eff,now});
+  byId('todayHopperDays').textContent=Number.isFinite(forecast?.untilReserve)?'Do 15 kg: '+fmt.format(forecast.untilReserve)+' dni':forecast?.due?'Nie czekaj na opróżnienie.':'Prognoza niedostępna';
+  renderDashboardSnapshot({stock,authoritative,sharedFresh,forecast,rate,metrics,now});
   updateHistoryDisplay(metrics);
   if(!reading){
     byId('kpiFeederBurn').textContent=legacyValue;
@@ -389,7 +389,8 @@ function renderToday(metrics){
     byId('todayFuelCost').textContent='—';
   } else {
     const hours=Math.floor(reading.knownMs/3600000),minutes=Math.floor(reading.knownMs/60000)%60;
-    const cost=reading.kg*(window.measurementCostForDate?.(warsawDay.format(now),metrics)??metrics.pricePerKg);
+    const price=window.measurementCostForDate?.(warsawDay.format(now),metrics);
+    const cost=reading.kg===0?0:Number.isFinite(price)&&price>=0?reading.kg*price:null;
     const coverage=Math.floor(reading.coverage*100);
     byId('kpiFeederBurn').textContent='ok. '+(reading.source?meterFmt:fmt).format(reading.kg)+' kg';
     byId('todayFuelCost').textContent=Number.isFinite(cost)&&cost>=0

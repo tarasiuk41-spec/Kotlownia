@@ -28,7 +28,7 @@
     const rows=history.days.slice(-days),valid=rows.filter(r=>number(r.kg)&&r.kg>=0);
     const total=valid.reduce((sum,r)=>sum+r.kg,0);
     let cost=0,priced=0;
-    for(const row of valid){const p=priceForDate?.(row.date);if(number(p)&&p>=0){cost+=row.kg*p;priced++;}}
+    for(const row of valid){if(row.kg===0){priced++;continue;}const p=priceForDate?.(row.date);if(number(p)&&p>=0){cost+=row.kg*p;priced++;}}
     return {count:valid.length,days,total:valid.length?total:null,average:valid.length?total/valid.length:null,cost:valid.length&&priced===valid.length?cost:null};
   }
   // Match exactly one calendar day, never substitute a model or interpolate a gap.
@@ -76,10 +76,35 @@
     const slope=spread>0&&range>=2?paired.reduce((sum,r)=>sum+(r.temp-meanTemp)*(r.kg-meanKg),0)/spread:null;
     return {count:paired.length,degreeDays,kg,kgPerDegreeDay:degreeDays>0?kg/degreeDays:null,slope,base};
   }
+  // A forecast is intentionally withheld for stale/unshared stock or sparse daily history.
+  function refillForecast({kg,sharedFresh,history,now=Date.now(),reserveKg=15}){
+    if(!sharedFresh||!number(kg)||kg<0||!number(now)||!number(reserveKg)||reserveKg<0)return null;
+    const rows=reportRows(history,{},dates(7,now));
+    const valid=rows.filter(r=>number(r.kg));
+    const rate=valid.length?valid.reduce((sum,r)=>sum+r.kg,0)/valid.length:null;
+    const due=kg<=reserveKg;
+    if(valid.length<5||!(rate>0))return due?{due,rate:null,count:valid.length,reserveKg}:null;
+    const untilEmpty=kg/rate,untilReserve=Math.max(0,kg-reserveKg)/rate;
+    if(!number(untilEmpty)||untilEmpty>365)return due?{due,rate:null,count:valid.length,reserveKg}:null;
+    return {due,rate,count:valid.length,reserveKg,untilEmpty,untilReserve,at:now+untilReserve*dayMs};
+  }
+  // Mutually exclusive fixed bands, paired dates only; unobserved bands stay null.
+  function temperatureBands(rows){
+    const labels=['< -5','-5 do < 0','0 do < 5','5 do < 10','≥ 10'];
+    const bins=labels.map(label=>({label,count:0,mean:null,low:null,high:null,total:0}));
+    for(const row of rows||[]){
+      if(!number(row.temp)||!number(row.kg)||row.kg<0)continue;
+      const i=row.temp< -5?0:row.temp<0?1:row.temp<5?2:row.temp<10?3:4;
+      const bin=bins[i];bin.count++;bin.total+=row.kg;
+      bin.low=bin.low===null?row.kg:Math.min(bin.low,row.kg);
+      bin.high=bin.high===null?row.kg:Math.max(bin.high,row.kg);
+    }
+    return bins.map(b=>({...b,mean:b.count?b.total/b.count:null}));
+  }
   function calibration(startKg,endKg,addedKg,kwh){
     if(![startKg,endKg,addedKg,kwh].every(number)||startKg<0||endKg<0||addedKg<0||kwh<=0)return null;
     const consumed=startKg+addedKg-endKg,ratio=consumed/kwh;
     return consumed>0&&number(ratio)&&ratio>=1&&ratio<=1000?{consumed,ratio,kwh,addedKg}:null;
   }
-  root.KotlowniaInsights={dates,parseHistory,sliceSummary,reportRows,reportMeasuredMonths,weatherComparison,calibration};
+  root.KotlowniaInsights={dates,parseHistory,sliceSummary,reportRows,reportMeasuredMonths,weatherComparison,refillForecast,temperatureBands,calibration};
 })(typeof window==='undefined'?globalThis:window);
