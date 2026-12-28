@@ -318,6 +318,7 @@ function dashboardSnapshot({stock,authoritative,sharedFresh,forecast,rate,metric
   else if(validKg){
     if(stock.kg<=5){level='urgent';badge='Pilnie dosyp';}
     else if(stock.kg<=15){level='low';badge='Sprawdź przed dosypką';}
+    else if(sharedFresh&&stock.coverageIncomplete===true){level='low';badge='Szacunek z luką';}
     else if(sharedFresh){level='fresh';badge='Wspólny odczyt';}
     else{badge='Szacunek lokalny';}
   }
@@ -325,7 +326,7 @@ function dashboardSnapshot({stock,authoritative,sharedFresh,forecast,rate,metric
   if(forecast?.due){depletion='Sprawdź teraz';basis='Szacunek ≤ 15 kg. Sprawdź poziom przed dosypką.';}
   else if(forecast){
     depletion=new Intl.DateTimeFormat('pl-PL',{timeZone:'Europe/Warsaw',day:'numeric',month:'short'}).format(forecast.at);
-    basis='Szacunek · '+weekFmt.format(forecast.rate)+' kg/d · '+forecast.count+'/7 dni z pomiarem'+(historyCached?' · ostatni zapis':'')+'.';
+    basis='Szacunek'+(stock?.coverageIncomplete===true?' z luką':'')+' · '+weekFmt.format(forecast.rate)+' kg/d · '+forecast.count+'/7 dni z pomiarem'+(historyCached?' · ostatni zapis':'')+'.';
   }
   const modelRate=Number.isFinite(metrics?.avgDailyKg)&&metrics.avgDailyKg>0?metrics.avgDailyKg:null;
   const reserveRate=Number.isFinite(rate)&&rate>0?rate:modelRate;
@@ -375,9 +376,14 @@ function renderToday(metrics){
         :'Energia według dostępnych raportów LAN i Tuya: '+meterFmt.format(currentEnergy.reportedKwh)+' kWh. Kompletność niepotwierdzona.')
       :fromMeter?fromMeter+(metrics?.energyKgPerKwh?'':' Do przeliczenia na kg potrzebna jest kalibracja kg/kWh.')
       :energyNote);
-  if(authoritative)byId('hopperSource').textContent='Wspólny stan Kotłowni i widżetu · '+(!sharedFresh?'ostatni zapis (brak potwierdzonej ciągłości)':'pomiar podajnika')+' z '+dayTime(authoritative.at)+'.';
+	if(authoritative){
+    const gap=authoritative.coverageIncomplete===true&&sharedFresh;
+    const minutes=Number.isFinite(authoritative.gapSpanMs)&&authoritative.gapSpanMs>0?Math.round(authoritative.gapSpanMs/60000):null;
+    const gapDuration=minutes!==null?' (ok. '+Math.floor(minutes/60)+' godz. '+minutes%60+' min)':'';
+    byId('hopperSource').textContent='Wspólny stan Kotłowni i widżetu · '+(!sharedFresh?'ostatni zapis (brak potwierdzonej ciągłości)':gap?'szacunek z różnicy DP108 mimo luki'+gapDuration+'; do kalibracji':'pomiar podajnika')+' · '+dayTime(authoritative.at)+'.';
+  }
   widgetHopperStatus.textContent=sharedWarning||(!authoritative&&validGrant(getGrant())?'Ustaw aktualny stan korektą, aby rozpocząć wspólny odczyt.':'');
-  byId('todayHopper').textContent=stock?fmt.format(stock.kg)+' kg'+(authoritative&&!sharedFresh?' *':''):'—';
+  byId('todayHopper').textContent=stock?fmt.format(stock.kg)+' kg':'—';
   const rate=weekRate();
   const forecast=api.refillForecast({kg:stock?.kg,sharedFresh,history:eff,now});
   byId('todayHopperDays').textContent=Number.isFinite(forecast?.untilReserve)?'Do 15 kg: '+fmt.format(forecast.untilReserve)+' dni':forecast?.due?'Nie czekaj na opróżnienie.':'Prognoza niedostępna';
