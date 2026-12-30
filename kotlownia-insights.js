@@ -76,17 +76,74 @@
     const slope=spread>0&&range>=2?paired.reduce((sum,r)=>sum+(r.temp-meanTemp)*(r.kg-meanKg),0)/spread:null;
     return {count:paired.length,degreeDays,kg,kgPerDegreeDay:degreeDays>0?kg/degreeDays:null,slope,base};
   }
+  // Empirical estimate for a chosen mean outdoor temperature. Use only actual
+  // paired calendar days within ±2.5°C; avoid extrapolation and small samples.
+  function temperatureEstimate(rows,temp){
+    const paired=(rows||[]).filter(r=>number(r.temp)&&number(r.kg)&&r.kg>=0);
+    const nearby=number(temp)?paired.filter(r=>Math.abs(r.temp-temp)<=2.5):[];
+    const count=nearby.length;
+    const minTemp=paired.length?Math.min(...paired.map(r=>r.temp)):null;
+    const maxTemp=paired.length?Math.max(...paired.map(r=>r.temp)):null;
+    const base={count,paired:paired.length,minTemp,maxTemp,mean:null,low:null,high:null};
+    if(!number(temp)||count<3||temp<minTemp||temp>maxTemp)return base;
+    const vals=nearby.map(r=>r.kg);
+    return {...base,mean:vals.reduce((sum,v)=>sum+v,0)/count,low:Math.min(...vals),high:Math.max(...vals)};
+  }
+  // Exact Warsaw midnight, including 23/25-hour DST days.
+  function dayStart(date){
+    const t=Date.parse(date+'T00:00:00Z');
+    let a=t-18*3600000,b=t+18*3600000;
+    while(b-a>1){const mid=Math.floor((a+b)/2);if(fmtDay(mid)<date)a=mid;else b=mid;}
+    return b;
+  }
+  function nextDate(date,n=1){return new Date(Date.parse(date+'T00:00:00Z')+n*dayMs).toISOString().slice(0,10);}
+  // Use up to seven contiguous weather forecast days, only when we have at least
+  // three similar measured days per temperature. Any uncovered future days use
+  // the recent seven-day mean (not invented weather). Burn is pro-rated today.
+  function weatherSchedule(history,weather,forecast,now){
+    if(!forecast||forecast.fetchedAt>now||now-forecast.fetchedAt>12*3600000||
+      !Number.isFinite(forecast.fetchedAt)||!forecast.days)return [];
+    const source=reportRows(history,weather,dates(30,now));
+    const today=fmtDay(now),schedule=[];
+    for(let i=0;i<7;i++){
+      const date=nextDate(today,i);
+      const e=temperatureEstimate(source,forecast.days[date]);
+      if(!(e.mean>0))break;
+      const start=dayStart(date),end=dayStart(nextDate(date));
+      schedule.push({date,start,end,rate:e.mean,low:e.low,high:e.high,count:e.count});
+    }
+    return schedule;
+  }
+  function depletionAt(kg,now,schedule,rate,mode='rate'){
+    let remain=kg,cursor=now,used=0;
+    if(remain<=0)return {at:now,used};
+    for(const d of schedule){
+      const start=Math.max(cursor,d.start),span=d.end-d.start,capacity=(d.end-start)/span*d[mode];
+      if(capacity>0&&remain<=capacity)return {at:start+remain/d[mode]*span,used:used+1};
+      remain-=capacity;cursor=d.end;used++;
+    }
+    const at=remain<=0?cursor:rate>0?cursor+remain/rate*dayMs:null;
+    return {at:number(at)&&at-now<=365*dayMs?at:null,used};
+  }
   // A forecast is intentionally withheld for stale/unshared stock or sparse daily history.
-  function refillForecast({kg,sharedFresh,history,now=Date.now(),reserveKg=15}){
+  function refillForecast({kg,sharedFresh,history,weather,forecast,now=Date.now(),reserveKg=15}){
     if(!sharedFresh||!number(kg)||kg<0||!number(now)||!number(reserveKg)||reserveKg<0)return null;
     const rows=reportRows(history,{},dates(7,now));
     const valid=rows.filter(r=>number(r.kg));
     const rate=valid.length?valid.reduce((sum,r)=>sum+r.kg,0)/valid.length:null;
     const due=kg<=reserveKg;
     if(valid.length<5||!(rate>0))return due?{due,rate:null,count:valid.length,reserveKg}:null;
-    const untilEmpty=kg/rate,untilReserve=Math.max(0,kg-reserveKg)/rate;
-    if(!number(untilEmpty)||untilEmpty>365)return due?{due,rate:null,count:valid.length,reserveKg}:null;
-    return {due,rate,count:valid.length,reserveKg,untilEmpty,untilReserve,at:now+untilReserve*dayMs};
+    const schedule=weatherSchedule(history,weather,forecast,now);
+    const reserve=Math.max(0,kg-reserveKg);
+    const actual=depletionAt(reserve,now,schedule,rate);
+    const empty=depletionAt(kg,now,schedule,rate);
+    if(!number(empty.at)||!number(actual.at))return due?{due,rate:null,count:valid.length,reserveKg}:null;
+    const low=Math.min(...valid.map(r=>r.kg)),high=Math.max(...valid.map(r=>r.kg));
+    const early=depletionAt(reserve,now,schedule,high,'high').at;
+    const late=depletionAt(reserve,now,schedule,low,'low').at;
+    return {due,rate,count:valid.length,reserveKg,untilEmpty:(empty.at-now)/dayMs,
+      untilReserve:(actual.at-now)/dayMs,at:actual.at,baselineAt:now+reserve/rate*dayMs,
+      earliestAt:early,latestAt:late,weatherDays:actual.used};
   }
   // Mutually exclusive fixed bands, paired dates only; unobserved bands stay null.
   function temperatureBands(rows){
@@ -106,5 +163,5 @@
     const consumed=startKg+addedKg-endKg,ratio=consumed/kwh;
     return consumed>0&&number(ratio)&&ratio>=1&&ratio<=1000?{consumed,ratio,kwh,addedKg}:null;
   }
-  root.KotlowniaInsights={dates,parseHistory,sliceSummary,reportRows,reportMeasuredMonths,weatherComparison,refillForecast,temperatureBands,calibration};
+  root.KotlowniaInsights={dates,parseHistory,sliceSummary,reportRows,reportMeasuredMonths,weatherComparison,refillForecast,temperatureBands,temperatureEstimate,calibration};
 })(typeof window==='undefined'?globalThis:window);

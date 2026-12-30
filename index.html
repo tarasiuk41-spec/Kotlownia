@@ -15,7 +15,7 @@
   <!-- Chart.js & SheetJS CDN -->
   <script src="./hopper-ledger.js?v=dosypki-1"></script>
   <script src="./fuel-cost-ledger.js?v=1"></script>
-  <script src="./kotlownia-insights.js?v=20261228"></script>
+  <script src="./kotlownia-insights.js?v=20261230-weather"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js" integrity="sha384-JUh163oCRItcbPme8pYnROHQMC6fNKTBWtRG3I3I0erJkzNgL7uxKlNwcrcFKeqF" crossorigin="anonymous"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" integrity="sha384-vtjasyidUo0kW94K5MXDXntzOJpQgBKXmE7e2Ga4LG0skTTLeBi97eFAXsqewJjw" crossorigin="anonymous"></script>
 
@@ -676,6 +676,11 @@
     #tab-charts .report-kpis small{display:block;color:var(--text-muted);font-size:.77rem;line-height:1.35;margin-top:3px;overflow-wrap:anywhere}
     #tab-charts .report-kpis-two{grid-template-columns:repeat(2,minmax(0,1fr))}
     #tab-charts .report-kpis-two dd{font-size:1.1rem}
+    #tab-charts .weather-calculator{border:1px solid var(--border);border-radius:11px;background:var(--bg-input);padding:12px;margin:12px 0}
+    #tab-charts .weather-calculator label{display:block;color:var(--text-muted);font-size:.85rem;margin:6px 0}
+    #tab-charts .weather-calculator input{width:100%;max-width:180px;min-height:44px}
+    #tab-charts .weather-calc-result{font-size:1.4rem;font-weight:750;margin:8px 0;overflow-wrap:anywhere}
+    #tab-charts .weather-calculator p{overflow-wrap:anywhere}
     #tab-charts .report-data{margin-top:12px;border-top:1px solid var(--border);padding-top:10px;font-size:.86rem;color:var(--text-main)}
     #tab-charts .report-data summary{cursor:pointer;color:var(--text-muted);font-weight:600}
     #tab-charts .report-table-wrap{overflow-x:auto;margin-top:8px;max-height:300px;overflow-y:auto}
@@ -1115,7 +1120,7 @@
         <div class="dash-hopper-head"><span>W zasobniku · szacunek</span><span class="dash-status" id="dashHopperBadge">Brak danych</span></div>
         <dl class="dash-hopper-values">
           <div><dt>Ilość opału</dt><dd id="todayHopper">—</dd></div>
-          <div><dt>Kolejna dosypka · przy 15 kg</dt><dd id="dashDepletion">—</dd><small id="todayHopperDays">Prognoza niedostępna</small><small id="dashForecastBasis"></small></div>
+          <div><dt>Kolejna dosypka · przy 15 kg</dt><dd id="dashDepletion">—</dd><small id="todayHopperDays">Prognoza niedostępna</small><small id="dashForecastBasis"></small><small id="dashForecastRange" aria-live="polite"></small></div>
         </dl>
         <p class="dash-source" id="hopperSource" role="status">Zapas to szacunek z historii zasypów.</p>
         <div class="dash-actions">
@@ -1371,7 +1376,15 @@
       </div>
       <p id="reportDailyDetail" class="chart-caption" aria-live="polite"></p>
       <div id="reportBands" hidden><div class="report-table-wrap"><table class="report-table"><thead><tr><th>°C</th><th>Dni</th><th>Śr. kg/d</th></tr></thead><tbody id="reportBandTable"></tbody></table></div><p class="chart-caption">Przedziały temperatury średniej dobowej. Liczone tylko dni z obiema wartościami, bez uzupełniania braków.</p></div>
-      <p class="chart-caption">Brak pomiaru pozostaje pusty, a nie równy zero. Koszt opału jest szacunkiem według cen dostaw lub ustawień; nie zawiera prądu.</p>
+      <section class="weather-calculator" aria-labelledby="weatherCalcHeading">
+          <h3 id="weatherCalcHeading">Kalkulator spalania wg temperatury</h3>
+          <label for="weatherCalcTemp">Średnia temperatura dobowa na zewnątrz (°C)</label>
+          <input id="weatherCalcTemp" type="number" step="0.5" min="-50" max="50" value="0" inputmode="decimal">
+          <p class="weather-calc-result" id="weatherCalcResult" role="status">—</p>
+          <p class="chart-caption" id="weatherCalcDetail">Minimum 3 porównywalne dni w ostatnich 30 zakończonych dniach.</p>
+          <p class="chart-caption">Porównanie historyczne, nie gwarancja zużycia. Tylko dni z obydwoma pomiarami; bez ekstrapolacji poza zanotowanymi temperaturami.</p>
+        </section>
+        <p class="chart-caption">Brak pomiaru pozostaje pusty, a nie równy zero. Koszt opału jest szacunkiem według cen dostaw lub ustawień; nie zawiera prądu.</p>
       <details class="report-data"><summary>Tabela dni · spalanie, temperatura i koszt opału</summary><div class="report-table-wrap"><table class="report-table"><thead><tr><th>Data</th><th>kg</th><th>°C</th><th>≈ zł</th></tr></thead><tbody id="reportDailyTable"></tbody></table></div></details>
     </div>
 
@@ -1871,16 +1884,18 @@
     if (!state.dailyWeather) state.dailyWeather = {};
 
     try {
-      const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&daily=temperature_2m_mean,temperature_2m_min,temperature_2m_max&past_days=92&forecast_days=1&timezone=auto`;
+      const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&daily=temperature_2m_mean,temperature_2m_min,temperature_2m_max&past_days=92&forecast_days=8&timezone=Europe%2FWarsaw`;
       const res = await fetch(url, { cache: 'no-store' });
       if (!res.ok) throw new Error('HTTP ' + res.status);
       const data = await res.json();
       if (data && data.daily && Array.isArray(data.daily.time)) {
+        const forecastDays={};
         data.daily.time.forEach((day, idx) => {
           const mean = data.daily.temperature_2m_mean[idx];
           const tmin = data.daily.temperature_2m_min ? data.daily.temperature_2m_min[idx] : null;
           const tmax = data.daily.temperature_2m_max ? data.daily.temperature_2m_max[idx] : null;
-          if (typeof mean === 'number') {
+          if (Number.isFinite(mean)&&day>=todayStr) forecastDays[day]=mean;
+          if (Number.isFinite(mean)&&day<=todayStr) {
             state.dailyWeather[day] = {
               mean: Number(mean.toFixed(1)),
               min: typeof tmin === 'number' ? Number(tmin.toFixed(1)) : null,
@@ -1888,6 +1903,7 @@
             };
           }
         });
+        window.kotlowniaWeatherForecast={fetchedAt:Date.now(),days:forecastDays};
       }
 
       const diffFromStart = (new Date(todayStr) - new Date(startStr)) / (1000 * 60 * 60 * 24);
@@ -2523,6 +2539,7 @@
   // ==========================================
   window.applyKotlowniaCalibration=ratio=>{if(!Number.isFinite(ratio)||ratio<1||ratio>1000)return false;state.settings.energyKgPerKwh=Number(ratio.toFixed(3));saveState();renderAll();return true;};
   window.measurementCostForDate=(date,m=getCalculatedMetrics())=>reportPrice(date,m);
+  window.kotlowniaForecastWeather=()=>({weather:state.dailyWeather,forecast:window.kotlowniaWeatherForecast});
   window.updateMeasurementChart=()=>renderCharts(getCalculatedMetrics());
   // Wykresy i statystyki. Pomiar i model nie są mieszane.
   const reportSelection={days:7,daily:'kg',month:'kg',monthsource:'meter',cycle:'kg'};
@@ -2612,9 +2629,19 @@
     cfg.options.plugins.tooltip.callbacks.label=item=>item.datasetIndex===0?' Spalanie: '+reportValue(item.parsed.y,'kg',2):' Temperatura: '+reportValue(item.parsed.y,'°C');
     return cfg;
   }
+  function renderWeatherCalculator(history){
+    const input=document.getElementById('weatherCalcTemp');
+    const value=typeof input.value==='string'&&input.value.trim()!==''?Number(input.value):null;
+    const rows=KotlowniaInsights.reportRows(history,state.dailyWeather,KotlowniaInsights.dates(30));
+    const estimate=KotlowniaInsights.temperatureEstimate(rows,value);
+    reportText('weatherCalcResult',reportFinite(estimate.mean)?'≈ '+reportValue(estimate.mean,'kg/d',2):'—');
+    const range=estimate.paired?' · zanotowano '+reportValue(estimate.minTemp,'°C')+' do '+reportValue(estimate.maxTemp,'°C'):'';
+    reportText('weatherCalcDetail',(reportFinite(estimate.mean)?'Min. '+reportValue(estimate.low,'kg/d',2)+' · maks. '+reportValue(estimate.high,'kg/d',2)+' · ':'Brak wspieranej prognozy (minimum 3 podobne dni) · ')+estimate.count+' dni w zakresie ±2,5°C · '+estimate.paired+'/30 dni wspólnych'+range);
+  }
   function renderCharts(m) {
     const dates=KotlowniaInsights.dates(reportSelection.days);
     const history=window.kotlowniaMeasurementHistory;
+    renderWeatherCalculator(history);
     const rows=reportDailyRows(history,state.dailyWeather,dates,date=>reportPrice(date,m));
     const measured=reportStats(rows.map(r=>r.kg)),cost=reportStats(rows.map(r=>r.cost));
     reportText('reportDateRange',reportShort(dates[0])+'–'+reportShort(dates.at(-1))+' · zakończone dni · szacunek z licznika podajnika');
@@ -2683,6 +2710,8 @@
       });
     });
   }
+
+  document.getElementById('weatherCalcTemp').addEventListener('input',()=>renderWeatherCalculator(window.kotlowniaMeasurementHistory));
 
   // ==========================================
   // EKSPORT EXCEL + UDOSTĘPNIANIE ANDROID (NAVIGATOR.SHARE)
@@ -3032,7 +3061,7 @@
 
 })();
 </script>
-<script type="module" src="./gniazdko-dashboard.js?v=20261228-gap2"></script>
+<script type="module" src="./gniazdko-dashboard.js?v=20261230-weather"></script>
 <script type="module">import {mountKotlowniaBackup} from "./kotlownia-backup.js?v=1"; mountKotlowniaBackup(document.getElementById("kotlowniaBackup"));</script>
 <script type="module">import {mountAccount} from "./kotlownia-account.js?v=1"; mountAccount(document.getElementById("kotlowniaAccount"),window.KotlowniaAccountState);</script>
 </body>

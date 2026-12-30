@@ -322,11 +322,17 @@ function dashboardSnapshot({stock,authoritative,sharedFresh,forecast,rate,metric
     else if(sharedFresh){level='fresh';badge='Wspólny odczyt';}
     else{badge='Szacunek lokalny';}
   }
-  let depletion='-',basis=stale?'Nieaktualny zapis — odśwież stan.':!sharedFresh?'Potrzebny aktualny wspólny stan zasobnika.':'Potrzeba ≥ 5 z 7 zakończonych dni i dodatniego spalania.';
+  let depletion='-',range='',basis=stale?'Nieaktualny zapis — odśwież stan.':!sharedFresh?'Potrzebny aktualny wspólny stan zasobnika.':'Potrzeba ≥ 5 z 7 zakończonych dni i dodatniego spalania.';
   if(forecast?.due){depletion='Sprawdź teraz';basis='Szacunek ≤ 15 kg. Sprawdź poziom przed dosypką.';}
   else if(forecast){
-    depletion=new Intl.DateTimeFormat('pl-PL',{timeZone:'Europe/Warsaw',day:'numeric',month:'short'}).format(forecast.at);
+    const date=v=>new Intl.DateTimeFormat('pl-PL',{timeZone:'Europe/Warsaw',day:'numeric',month:'short'}).format(v);
+    depletion=date(forecast.at);
     basis='Szacunek'+(stock?.coverageIncomplete===true?' z luką':'')+' · '+weekFmt.format(forecast.rate)+' kg/d · '+forecast.count+'/7 dni z pomiarem'+(historyCached?' · ostatni zapis':'')+'.';
+    if(forecast.weatherDays>0)basis+=' Pogoda: '+forecast.weatherDays+' dni, później średnia 7 dni. Bez korekty pogodowej: '+date(forecast.baselineAt)+'.';
+    if(Number.isFinite(forecast.earliestAt)&&Number.isFinite(forecast.latestAt)){
+      range=(date(forecast.earliestAt)===date(forecast.latestAt)?'Zakres historyczny: '+date(forecast.earliestAt):'Zakres historyczny: '+date(forecast.earliestAt)+' – '+date(forecast.latestAt))+'. Według min./maks. spalania; nie gwarancja.';
+    }else if(Number.isFinite(forecast.earliestAt))range='Przy wysokim spalaniu: już '+date(forecast.earliestAt)+'. Górna granica niepewna.';
+    if(Number.isFinite(forecast.untilEmpty)&&forecast.untilEmpty>=0)range+=' Do 0 kg: ≈ '+fmt.format(forecast.untilEmpty)+' dni (tylko szacunek; sprawdź przy 15 kg).';
   }
   const modelRate=Number.isFinite(metrics?.avgDailyKg)&&metrics.avgDailyKg>0?metrics.avgDailyKg:null;
   const reserveRate=Number.isFinite(rate)&&rate>0?rate:modelRate;
@@ -335,7 +341,7 @@ function dashboardSnapshot({stock,authoritative,sharedFresh,forecast,rate,metric
     const days=metrics.stockKg/reserveRate;
     warehouse=days<=3650?'≈ '+fmt.format(days)+' dni z magazynu'+(rate?'':' (model)'):'Prognoza magazynu niedostępna';
   }
-  return {level,badge,depletion,basis,warehouse};
+  return {level,badge,depletion,basis,range,warehouse};
 }
 function renderDashboardSnapshot(args){
   const el=byId('dashHopperCard');if(!el)return;
@@ -344,6 +350,7 @@ function renderDashboardSnapshot(args){
   byId('dashHopperBadge').textContent=d.badge;
   byId('dashDepletion').textContent=d.depletion;
   byId('dashForecastBasis').textContent=d.basis;
+  byId('dashForecastRange').textContent=d.range;
   byId('dashWarehouseDays').textContent=d.warehouse;
 }
 
@@ -385,7 +392,7 @@ function renderToday(metrics){
   widgetHopperStatus.textContent=sharedWarning||(!authoritative&&validGrant(getGrant())?'Ustaw aktualny stan korektą, aby rozpocząć wspólny odczyt.':'');
   byId('todayHopper').textContent=stock?fmt.format(stock.kg)+' kg':'—';
   const rate=weekRate();
-  const forecast=api.refillForecast({kg:stock?.kg,sharedFresh,history:eff,now});
+  const forecast=api.refillForecast({kg:stock?.kg,sharedFresh,history:eff,now,...(window.kotlowniaForecastWeather?.()||{})});
   byId('todayHopperDays').textContent=Number.isFinite(forecast?.untilReserve)?'Do 15 kg: '+fmt.format(forecast.untilReserve)+' dni':forecast?.due?'Nie czekaj na opróżnienie.':'Prognoza niedostępna';
   renderDashboardSnapshot({stock,authoritative,sharedFresh,forecast,rate,metrics,now});
   updateHistoryDisplay(metrics);
