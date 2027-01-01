@@ -1,0 +1,41 @@
+name: Testy aplikacji
+on:
+  push:
+    branches: [main, "upgrade/ci-playwright-*"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: smoke-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      TZ: Europe/Warsaw
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Unit tests
+        run: node --test tests/*.test.mjs
+      - name: Install isolated browser test dependencies
+        run: |
+          npm install --prefix "$RUNNER_TEMP/browser-tools" --no-save --ignore-scripts playwright@1.63.0 xlsx@0.18.5
+          "$RUNNER_TEMP/browser-tools/node_modules/.bin/playwright" install --with-deps chromium
+          echo "PLAYWRIGHT_MODULE=$RUNNER_TEMP/browser-tools/node_modules/playwright" >> "$GITHUB_ENV"
+          echo "NODE_PATH=$RUNNER_TEMP/browser-tools/node_modules" >> "$GITHUB_ENV"
+          echo "CHROMIUM_EXECUTABLE=$(node -e 'console.log(require(process.argv[1]).chromium.executablePath())' "$RUNNER_TEMP/browser-tools/node_modules/playwright")" >> "$GITHUB_ENV"
+      - name: Download exact Chart.js fixture verified by application SRI
+        run: curl --fail --silent --show-error --location https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js -o "$RUNNER_TEMP/browser-tools/chart.umd.min.js"
+      - name: Browser smoke tests
+        env:
+          FIXTURE_MODULES: ${{ runner.temp }}/browser-tools/node_modules
+        run: node tests/kotlownia-browser.mjs
