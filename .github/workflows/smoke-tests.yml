@@ -1,7 +1,7 @@
 name: Testy aplikacji
 on:
   push:
-    branches: [main, "upgrade/ci-playwright-*"]
+    branches: [main, "upgrade/**", "zygi/**", "rollback/**"]
   pull_request:
     branches: [main]
   workflow_dispatch:
